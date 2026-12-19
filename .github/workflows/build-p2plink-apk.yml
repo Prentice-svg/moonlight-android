@@ -1,0 +1,90 @@
+name: Build P2P Moonlight Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK 27.0.12077973
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK 27.0.12077973 & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Go 1.27.5
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+
+      - name: Build Go multi-host core AAR (p2pcore.aar)
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          gomobile init
+          cd p2plink-core
+          go get golang.org/x/mobile/bind@latest
+          mkdir -p ../app/libs
+          gomobile bind -v -target=android/arm64 -androidapi 21 -ldflags="-s -w" -o ../app/libs/p2pcore.aar ./core/mobile
+          ls -lh ../app/libs/p2pcore.aar
+
+      - name: Build Moonlight Android NonRoot Release APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleNonRootRelease --no-daemon --stacktrace
+
+      - name: Sign Release APK for direct installation
+        run: |
+          UNSIGNED_APK=$(find app/build/outputs/apk/nonRoot/release -name "*.apk" | head -n 1)
+          echo "Found APK: ${UNSIGNED_APK}"
+          keytool -genkeypair -v \
+            -keystore release-signing.jks \
+            -alias p2plink \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass p2plink2026 -keypass p2plink2026 \
+            -dname "CN=P2PLink, OU=Personal, O=Prentice, L=Chengdu, S=Sichuan, C=CN"
+          ZIPALIGN="${ANDROID_SDK_ROOT}/build-tools/34.0.0/zipalign"
+          APKSIGNER="${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner"
+          "${ZIPALIGN}" -f -v -p 4 "${UNSIGNED_APK}" aligned.apk
+          "${APKSIGNER}" sign \
+            --ks release-signing.jks \
+            --ks-key-alias p2plink \
+            --ks-pass pass:p2plink2026 \
+            --key-pass pass:p2plink2026 \
+            --out P2PLink-Moonlight-Android.apk \
+            aligned.apk
+          "${APKSIGNER}" verify --verbose P2PLink-Moonlight-Android.apk
+          ls -lh P2PLink-Moonlight-Android.apk
+
+      - name: Upload P2PLink-Moonlight-Android.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: P2PLink-Moonlight-Android
+          path: P2PLink-Moonlight-Android.apk
+          retention-days: 30

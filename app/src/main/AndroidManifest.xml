@@ -91,6 +91,12 @@
              in each activity even though it is implied by targeting API 24+ -->
 
         <activity
+            android:name=".p2plink.P2PLinkActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" />
+
+        <activity
             android:name=".PcView"
             android:exported="true"
             android:resizeableActivity="true"

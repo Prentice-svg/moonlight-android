@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>P2P Remote Link — 一键多主机远程桌面</title>
+<style>
+  :root {
+    --bg: #080d1a;
+    --panel: #121b30;
+    --panel2: #182542;
+    --border: #25365e;
+    --text: #e8eefc;
+    --muted: #8ea1c8;
+    --accent: #4f8cff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #162447 0%, var(--bg) 58%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 22px 16px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+  h1 { margin:0; font-size:22px; }
+  h2 { margin:0 0 12px 0; font-size:16px; color:#c8d8fb; }
+  .muted { color:var(--muted); font-size:13px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .hero { background:linear-gradient(135deg, rgba(79,140,255,.16), rgba(34,197,94,.08)); border:1.5px solid rgba(79,140,255,.5); }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button, a.btn {
+    cursor:pointer; border-radius:10px; font-weight:600; font-size:13px;
+    padding:9px 15px; border:none; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;
+  }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-ghost { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  .btn-danger { background:rgba(239,68,68,.15); color:#fca5a5; border:1px solid rgba(239,68,68,.4); padding:6px 10px; font-size:12px; }
+  .btn-ok { background:rgba(34,197,94,.16); color:#86efac; border:1px solid rgba(34,197,94,.45); }
+  input {
+    flex:1; min-width:200px; padding:10px 12px; border-radius:10px;
+    border:1px solid var(--border); background:#0a1122; color:var(--text); font-size:14px;
+  }
+  .choice-card {
+    background:var(--panel2); border:1.5px solid var(--border); border-radius:16px;
+    padding:22px; cursor:pointer; transition:all .15s; text-align:left; color:var(--text);
+  }
+  .choice-card:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--muted); margin-right:6px; }
+  .dot.ok { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .dot.warn { background:var(--amber); }
+  .dot.err { background:var(--red); }
+  .route-pill {
+    text-align:left; background:#0d162c; border:1.5px solid var(--border);
+    border-radius:11px; padding:10px 12px; color:var(--text); cursor:pointer;
+  }
+  .route-pill.active { border-color:var(--accent); background:rgba(79,140,255,.16); }
+  .route-pill:disabled { opacity:.45; cursor:not-allowed; }
+  .ip-badge {
+    font-family:ui-monospace, Consolas, monospace; font-size:15px; font-weight:700;
+    background:rgba(79,140,255,.18); color:#93c5fd; padding:4px 10px; border-radius:8px;
+  }
+  .short-code {
+    font-size:40px; font-weight:800; letter-spacing:5px;
+    font-family:ui-monospace, Consolas, monospace; color:#93c5fd; margin:4px 0;
+  }
+  .qr-img { width:168px; height:168px; border-radius:12px; background:#fff; padding:8px; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab { padding:6px 12px; border-radius:8px; background:#0d152a; border:1px solid var(--border); color:var(--muted); }
+  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .warn-box { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.45); color:#fde68a; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>P2P Remote Link <span id="roleTag" class="muted" style="font-size:14px;"></span></h1>
+      <div class="muted">无账号 · 多主机并行映射 · P2P 优先直连 + 成都 200M 自建中继</div>
+    </div>
+    <div class="row">
+      <button id="autostartBtn" class="btn-ghost" onclick="toggleAutostart()">开机自启：检测中</button>
+      <a class="btn btn-ghost" href="https://derp.prentice.top/hub" target="_blank">打开云端门户</a>
+      <button id="switchRoleBtn" class="btn-ghost" style="display:none;" onclick="showWizard()">切换角色</button>
+    </div>
+  </header>
+
+  <!-- Step 0: Friendly Role Picker Wizard -->
+  <div id="wizardView" style="display:none;">
+    <div class="card hero">
+      <h2>欢迎使用！请先选择这台电脑的用途（随时可改）</h2>
+      <div class="grid2" style="margin-top:14px;">
+        <button class="choice-card" onclick="chooseClientRole()">
+          <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🎮 我要远控家里电脑（控制端）</div>
+          <div class="muted" style="line-height:1.6;">
+            适合外网办公电脑、笔记本、MacBook。<br/>
+            可同时连接 <strong>3700X (Windows)</strong> 与 <strong>Mac mini M4</strong>，自动分配 <code>127.0.0.1</code> / <code>127.0.0.2</code> 给原版 Moonlight 使用。
+          </div>
+        </button>
+        <div class="choice-card" style="cursor:default;">
+          <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🖥️ 把这台电脑设为被控主机</div>
+          <div class="muted" style="line-height:1.6;margin-bottom:12px;">
+            适合家里的 Windows 游戏机（3700X）或 Mac mini M4。<br/>
+            只需填一个好记的名字 + 你的门户主密码，自动上线并同步 6 位短码：
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="wizHostName" type="text" placeholder="主机名称（如 3700X 或 Mac-mini-M4）" />
+          </div>
+          <div class="row">
+            <input id="wizHostPwd" type="password" placeholder="输入私有门户主密码" />
+            <button class="btn-primary" onclick="setupAsHost()">一键上线主机</button>
+          </div>
+          <div id="wizHostMsg" class="muted" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Host Client View -->
+  <div id="clientView" style="display:none;">
+    <!-- Add / Bind Hosts Card -->
+    <div class="card hero">
+      <h2>一键添加 / 绑定我的主机（可同时绑定 3700X 与 Mac mini M4）</h2>
+      <div class="tabs">
+        <button class="tab active" id="ctab-pwd" onclick="setClientTab('pwd')">主密码发现全部主机（最简单）</button>
+        <button class="tab" id="ctab-code" onclick="setClientTab('code')">输入 6 位短码绑定</button>
+        <button class="tab" id="ctab-uri" onclick="setClientTab('uri')">离线长邀请码</button>
+      </div>
+
+      <div id="cpane-pwd">
+        <div class="row">
+          <input id="cPwdInput" type="password" placeholder="输入私有门户主密码，自动列出全部在线主机" />
+          <button class="btn-primary" onclick="discoverHubHosts()">搜索我的主机</button>
+        </div>
+        <div id="discoveredHosts" class="grid2" style="margin-top:12px;"></div>
+      </div>
+
+      <div id="cpane-code" class="row" style="display:none;">
+        <input id="cCodeInput" type="text" placeholder="输入 6 位短码（如 839-421）" maxlength="10" />
+        <button class="btn-primary" onclick="pairCode()">绑定主机</button>
+      </div>
+
+      <div id="cpane-uri" class="row" style="display:none;">
+        <input id="cUriInput" type="text" placeholder="粘贴离线 p2plink://invite/... 邀请码" />
+        <button class="btn-primary" onclick="pairURI()">绑定主机</button>
+      </div>
+      <div id="cPairMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Bound Hosts Cards -->
+    <div id="boundHostsList"></div>
+  </div>
+
+  <!-- Host View -->
+  <div id="hostView" style="display:none;">
+    <div id="sunshineCheckBox" class="card" style="display:none;"></div>
+
+    <div class="card hero">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h2 style="margin:0;">本机已上线 · 实时 6 位配对短码（自动轮换并同步门户）</h2>
+        <button class="btn-ghost" onclick="rotateHostCode()">立即换新码</button>
+      </div>
+      <div class="row" style="gap:20px;align-items:center;">
+        <img id="hQrImg" class="qr-img" style="display:none;" alt="QR" />
+        <div style="flex:1;min-width:240px;">
+          <div id="hShortCode" class="short-code">--- ---</div>
+          <div id="hCodeMeta" class="muted" style="margin-bottom:10px;">正在自动生成...</div>
+          <div class="row">
+            <button class="btn-primary" onclick="copyText(lastHostCode,'已复制 6 位短码')">复制 6 位短码</button>
+            <button class="btn-ghost" onclick="copyText(lastHostURI,'已复制离线长邀请码')">复制离线邀请码</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>本机三档监听线路状态</h2>
+      <div id="hRoutes" class="grid3"></div>
+    </div>
+
+    <div class="card">
+      <h2>已授权控制端设备</h2>
+      <table>
+        <thead><tr><th>设备名</th><th>公钥摘要</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="hDevBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const PATH_LABELS = {
+  'p2p-direct': 'P2P 直连',
+  'derp-relay': 'DERP 中继',
+  'selfhosted-relay': '自建服务器直转',
+  'connecting': '连接中...',
+  'idle': '空闲待命',
+  'error': '异常'
+};
+
+let appRole = '';
+let autostartOn = false;
+let cachedPwd = '';
+let lastHostCode = '';
+let lastHostURI = '';
+
+function setClientTab(t) {
+  for (const k of ['pwd','code','uri']) {
+    document.getElementById('ctab-'+k).classList.toggle('active', k===t);
+    document.getElementById('cpane-'+k).style.display = k===t ? (k==='pwd'?'block':'flex') : 'none';
+  }
+}
+
+async function copyText(txt, tip) {
+  if (!txt) return;
+  await navigator.clipboard.writeText(txt);
+  alert(tip + '：' + txt);
+}
+
+function showWizard() {
+  document.getElementById('wizardView').style.display = 'block';
+  document.getElementById('clientView').style.display = 'none';
+  document.getElementById('hostView').style.display = 'none';
+}
+
+async function chooseClientRole() {
+  await fetch('/api/app/set-role', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ role: 'client' })
+  });
+  refresh();
+}
+
+async function setupAsHost() {
+  const hostName = document.getElementById('wizHostName').value.trim();
+  const password = document.getElementById('wizHostPwd').value;
+  const msg = document.getElementById('wizHostMsg');
+  if (!password) { msg.textContent = '请输入私有门户主密码'; return; }
+  msg.textContent = '正在连接成都门户注册主机并启动 P2P 监听...';
+  const res = await fetch('/api/app/setup-host', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_name: hostName, password })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    msg.textContent = '启动失败：' + (d.error || res.statusText);
+    return;
+  }
+  msg.textContent = '上线成功！';
+  refresh();
+}
+
+async function toggleAutostart() {
+  const res = await fetch('/api/app/autostart', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ enable: !autostartOn })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) alert('操作失败：' + (d.error || res.statusText));
+  refresh();
+}
+
+async function discoverHubHosts() {
+  const pwd = document.getElementById('cPwdInput').value;
+  const msg = document.getElementById('cPairMsg');
+  if (!pwd) { msg.textContent = '请先输入主密码'; return; }
+  cachedPwd = pwd;
+  msg.textContent = '正在从私有门户查询你的主机...';
+  const res = await fetch('/api/client/discover', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ password: pwd })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    msg.textContent = '查询失败：' + (d.error || res.statusText);
+    return;
+  }
+  const hosts = d.hosts || [];
+  msg.textContent = hosts.length ? `找到 ${hosts.length} 台主机，点击下方「一键绑定」即可同时添加到 Moonlight：` : '门户当前没有在线主机，请先在家里电脑或 Mac mini M4 上启动主机端。';
+  document.getElementById('discoveredHosts').innerHTML = hosts.map(h => `
+    <div class="route-pill" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <div><span class="dot ${h.online ? 'ok':'err'}"></span><strong>${h.host_name}</strong> <span class="muted">${h.host_os || ''}</span></div>
+        <div class="muted">${h.online ? '在线，可立即绑定' : '当前离线'}</div>
+      </div>
+      <button class="btn-primary" ${h.online ? '' : 'disabled'} onclick="bindByHostID('${h.host_id}')">一键绑定</button>
+    </div>
+  `).join('');
+}
+
+async function bindByHostID(hostID) {
+  const msg = document.getElementById('cPairMsg');
+  msg.textContent = `正在通过加密隧道绑定 ${hostID}...`;
+  const res = await fetch('/api/client/pair-password', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ password: cachedPwd || document.getElementById('cPwdInput').value, host_id: hostID })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    msg.textContent = '绑定失败：' + (d.error || res.statusText);
+    return;
+  }
+  msg.textContent = `已成功绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
+  refresh();
+}
+
+async function pairCode() {
+  const code = document.getElementById('cCodeInput').value.trim();
+  const msg = document.getElementById('cPairMsg');
+  if (!code) return;
+  msg.textContent = '正在用 6 位短码绑定...';
+  const res = await fetch('/api/client/pair-code', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ code })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { msg.textContent = '绑定失败：' + (d.error || res.statusText); return; }
+  msg.textContent = `已绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
+  document.getElementById('cCodeInput').value = '';
+  refresh();
+}
+
+async function pairURI() {
+  const invite = document.getElementById('cUriInput').value.trim();
+  const msg = document.getElementById('cPairMsg');
+  if (!invite) return;
+  msg.textContent = '正在用离线邀请码绑定...';
+  const res = await fetch('/api/client/pair-uri', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ invite })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { msg.textContent = '绑定失败：' + (d.error || res.statusText); return; }
+  msg.textContent = `已绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
+  document.getElementById('cUriInput').value = '';
+  refresh();
+}
+
+async function switchHostRoute(hostID, mode) {
+  await fetch('/api/client/switch', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_id: hostID, mode })
+  });
+  refresh();
+}
+
+async function removeBoundHost(hostID) {
+  if (!confirm(`确定移除主机 ${hostID}？`)) return;
+  await fetch('/api/client/remove', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_id: hostID })
+  });
+  refresh();
+}
+
+async function rotateHostCode() {
+  await fetch('/api/host/invite', { method: 'POST' });
+  refresh();
+}
+
+async function revokeHostDev(key) {
+  if (!confirm('确定吊销该设备并立即断开？')) return;
+  await fetch('/api/host/revoke', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ key })
+  });
+  refresh();
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/app/state');
+    const st = await res.json();
+    appRole = st.role;
+    autostartOn = !!st.autostart;
+    const asBtn = document.getElementById('autostartBtn');
+    asBtn.textContent = autostartOn ? '开机自启：已开启' : '开启开机自启';
+    asBtn.className = autostartOn ? 'btn-ok' : 'btn-ghost';
+
+    if (!document.getElementById('wizHostName').value && st.default_hostname) {
+      document.getElementById('wizHostName').value = st.default_hostname;
+    }
+
+    document.getElementById('switchRoleBtn').style.display = appRole ? 'inline-flex' : 'none';
+    document.getElementById('roleTag').textContent = appRole === 'host' ? '· 被控主机模式' : (appRole === 'client' ? '· 多主机控制端' : '· 首次向导');
+
+    document.getElementById('wizardView').style.display = !appRole ? 'block' : 'none';
+    document.getElementById('clientView').style.display = appRole === 'client' ? 'block' : 'none';
+    document.getElementById('hostView').style.display = appRole === 'host' ? 'block' : 'none';
+
+    if (appRole === 'client') {
+      renderBoundHosts(st.client_hosts || []);
+    } else if (appRole === 'host') {
+      renderHostPanel(st);
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderBoundHosts(hosts) {
+  const container = document.getElementById('boundHostsList');
+  if (hosts.length === 0) {
+    container.innerHTML = '<div class="card muted">还没有绑定任何主机。在上方输入主密码或 6 位短码即可 10 秒添加你的 3700X 或 Mac mini M4！</div>';
+    return;
+  }
+  container.innerHTML = hosts.map(h => {
+    const s = h.snapshot || {};
+    const dotCls = s.connected ? 'ok' : (s.path_type === 'error' ? 'err' : 'warn');
+    const pathTxt = PATH_LABELS[s.path_type] || s.path_type || '-';
+    const latTxt = s.latency_ms > 0 ? `${s.latency_ms.toFixed(1)} ms` : '-';
+    const rxMB = ((s.rx_bytes || 0) / 1048576).toFixed(1);
+    const routesHtml = (s.routes || []).map(r => `
+      <button class="route-pill ${s.active_mode === r.mode ? 'active':''}" ${r.ready?'':'disabled'}
+        onclick="switchHostRoute('${h.host_id}','${r.mode}')">
+        <div style="font-weight:600;margin-bottom:3px;">${r.label}</div>
+        <div class="muted">${s.active_mode === r.mode ? '当前使用中' : (r.ready ? '点击切换' : '不可用')}</div>
+      </button>
+    `).join('');
+    return `
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <span class="dot ${dotCls}"></span>
+            <strong style="font-size:18px;">${h.host_name}</strong>
+            <span class="ip-badge">${h.local_bind_ip}</span>
+            <button class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="copyText('${h.local_bind_ip}','已复制 Moonlight 地址')">复制地址给 Moonlight</button>
+          </div>
+          <button class="btn-danger" onclick="removeBoundHost('${h.host_id}')">移除</button>
+        </div>
+        <div class="row muted" style="gap:18px;margin-bottom:12px;">
+          <span>路径：<strong>${pathTxt}</strong> (${s.peer_endpoint || '-'})</span>
+          <span>延迟：<strong>${latTxt}</strong></span>
+          <span>实时速率：<strong>${(s.rx_mbps||0).toFixed(1)} Mbps</strong>（累计 ${rxMB} MB）</span>
+        </div>
+        ${h.bind_warning ? `<div class="warn-box">${h.bind_warning}</div>` : ''}
+        <div class="grid3">${routesHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHostPanel(st) {
+  const sunBox = document.getElementById('sunshineCheckBox');
+  if (st.sunshine_ready) {
+    sunBox.style.display = 'block';
+    sunBox.innerHTML = `<span class="dot ok"></span><strong>本地串流服务（Apollo / Sunshine）已就绪</strong> <span class="muted">· 正在监听 47989 端口，外网控制端可直接连入桌面</span>`;
+  } else {
+    sunBox.style.display = 'block';
+    sunBox.innerHTML = `<span class="dot warn"></span><strong>未检测到本地 Apollo / Sunshine（47989 端口未监听）</strong><div class="muted" style="margin-top:6px;">Windows 推荐安装开源 <a href="https://github.com/ClassicOldSong/Apollo/releases/latest" target="_blank" style="color:#93c5fd;">Apollo（内置虚拟屏自动跟随 4K/自定义分辨率）</a>；macOS 请安装 <a href="https://github.com/LizardByte/Sunshine/releases/latest" target="_blank" style="color:#93c5fd;">Sunshine</a> + <a href="https://github.com/waydabber/BetterDisplay/releases/latest" target="_blank" style="color:#93c5fd;">BetterDisplay</a>。</div>`;
+  }
+
+  const inv = st.host_invite;
+  if (inv && inv.short_code) {
+    lastHostCode = inv.short_code;
+    lastHostURI = inv.uri || '';
+    document.getElementById('hShortCode').textContent = lastHostCode.slice(0,3) + '-' + lastHostCode.slice(3);
+    const secLeft = Math.max(0, Math.floor((new Date(inv.expires_at) - Date.now()) / 1000));
+    document.getElementById('hCodeMeta').textContent = `剩余 ${Math.floor(secLeft/60)}分${secLeft%60}秒（自动轮换）`;
+    if (inv.qr_data_url) {
+      const img = document.getElementById('hQrImg');
+      img.src = inv.qr_data_url;
+      img.style.display = 'block';
+    }
+  }
+
+  const snap = st.host_snapshot || {};
+  document.getElementById('hRoutes').innerHTML = (snap.routes || []).map(r => `
+    <div class="route-pill ${r.ready?'active':''}" style="cursor:default;">
+      <div style="font-weight:600;margin-bottom:4px;">${r.label}</div>
+      <div class="muted">${r.ready ? '在线监听中' : (r.error || '未启用')}</div>
+    </div>
+  `).join('');
+
+  const devs = st.host_devices || [];
+  document.getElementById('hDevBody').innerHTML = devs.length ? devs.map(d => `
+    <tr>
+      <td>${d.name}</td>
+      <td style="font-family:monospace;">${d.key.slice(0,18)}...</td>
+      <td style="color:${d.revoked?'#f87171':'#4ade80'}">${d.revoked?'已吊销':'已授权'}</td>
+      <td>${d.revoked?'-':`<button class="btn-danger" onclick="revokeHostDev('${d.key}')">吊销</button>`}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="4" class="muted">暂无已授权设备</td></tr>';
+}
+
+refresh();
+setInterval(() => {
+  if (appRole) refresh();
+}, 3000);
+</script>
+</body>
+</html>

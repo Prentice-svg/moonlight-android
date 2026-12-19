@@ -23,11 +23,8 @@ android {
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
 
-        // The optional QNN/HTP stereo backend targets current 64-bit Snapdragon devices.
-        // Keep the normal multi-ABI package when the private backend is excluded.
-        if (gradle.ext.hasStereo3dAi) {
-            ndk.abiFilters 'arm64-v8a'
-        }
+        // Build arm64-v8a to match embedded Go P2P multi-host core (p2pcore.aar).
+        ndk.abiFilters 'arm64-v8a'
     }
 
     flavorDimensions.add("root")
@@ -134,10 +131,9 @@ android {
             // is to please change the applicationId before you publish.
             //
             // TL;DR: Leave the following line alone!
-            applicationIdSuffix ".unofficialA"
-//            resValue "string", "app_label", "安兔兔·月光"
-            resValue "string", "app_label", "月光·阿西西"
-            resValue "string", "app_label_root", "Moonlight (Root)"
+            applicationIdSuffix ".p2plink"
+            resValue "string", "app_label", "P2P·月光"
+            resValue "string", "app_label_root", "P2P·月光 (Root)"
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
@@ -171,6 +167,7 @@ dependencies {
         implementation project(':vulkan-framegen')
     }
     implementation files('libs/axi_gamepad_1.0.6.aar')
+    implementation files('libs/p2pcore.aar')
     implementation 'org.bouncycastle:bcprov-jdk18on:1.77'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.77'
     implementation 'org.jcodec:jcodec:0.2.5'

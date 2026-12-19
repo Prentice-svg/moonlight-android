@@ -42,6 +42,8 @@ import com.limelight.ui.home.HomeHostCarouselView;
 import com.limelight.ui.home.HomePageIndicatorView;
 import com.limelight.utils.DeviceUtils;
 import com.limelight.utils.Dialog;
+import com.limelight.p2plink.P2PLinkActivity;
+import com.limelight.p2plink.P2PLinkManager;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.RemotePlaySetup;
 import com.limelight.utils.ServerHelper;
@@ -172,6 +174,9 @@ public class PcView extends Activity {
                     // Start updates
                     startComputerUpdates();
 
+                    // Auto-sync bound P2P hosts (127.0.0.1 / 127.0.0.2 ...)
+                    P2PLinkManager.getInstance().syncBoundHosts(localBinder);
+
                     // Force a keypair to be generated early to avoid discovery delays
                     new AndroidCryptoProvider(PcView.this).getClientCertificate();
                 }
@@ -239,6 +244,11 @@ public class PcView extends Activity {
         TextView tx_label=findViewById(R.id.tx_label);
         if(!TextUtils.isEmpty(pref.screenLabel)){
             tx_label.setText(pref.screenLabel);
+        }
+        View p2pLinkButton = findViewById(R.id.p2pLinkButton);
+        if (p2pLinkButton != null) {
+            p2pLinkButton.setOnClickListener(v ->
+                    startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
         }
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton helpButton = findViewById(R.id.helpButton);
@@ -427,6 +437,9 @@ public class PcView extends Activity {
 
         UiHelper.setLocale(this);
 
+        // Start embedded multi-host P2P tunnel engine
+        P2PLinkManager.getInstance().ensureStarted(this);
+
         // Bind to the computer manager service
         bindService(new Intent(PcView.this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
@@ -514,6 +527,7 @@ public class PcView extends Activity {
 
         inForeground = true;
         startComputerUpdates();
+        P2PLinkManager.getInstance().syncBoundHosts(managerBinder);
         registerInputDeviceListener();
         updateControllerCard();
     }

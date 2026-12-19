@@ -24,5 +24,8 @@
 -dontwarn javax.naming.**
 
 # jMDNS
+-keep class mobile.** { *; }
+-keep class go.** { *; }
+-keep class com.limelight.p2plink.** { *; }
 -dontwarn javax.jmdns.impl.DNSCache
 -dontwarn org.slf4j.**

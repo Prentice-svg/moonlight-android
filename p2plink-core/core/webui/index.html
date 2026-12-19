@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>P2P Remote Link — 多线路远程接入控制台</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131b31;
+    --panel-hover: #1a2442;
+    --border: #253257;
+    --text: #e6ecf8;
+    --muted: #8b9bc0;
+    --accent: #4f8cff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #162244 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .container { max-width: 920px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; gap: 12px; flex-wrap: wrap;
+  }
+  h1 { margin: 0; font-size: 22px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: var(--panel); border: 1px solid var(--border);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.warn { background: var(--amber); }
+  .dot.err { background: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px;
+  }
+  .hero-pair {
+    background: linear-gradient(135deg, rgba(79,140,255,.15), rgba(34,197,94,.07));
+    border: 1.5px solid rgba(79,140,255,.5);
+  }
+  .metric-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .metric-value { font-size: 20px; font-weight: 700; }
+  .section { margin-bottom: 18px; }
+  .section-title { font-size: 15px; font-weight: 600; margin: 0 0 12px 0; color: #c7d5f5; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+  .route-btn {
+    text-align: left; cursor: pointer; color: var(--text);
+    background: var(--panel); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 14px; transition: all 0.15s ease;
+  }
+  .route-btn:hover { background: var(--panel-hover); border-color: #3c5490; }
+  .route-btn.active { border-color: var(--accent); background: rgba(79, 140, 255, 0.14); }
+  .route-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .route-name { font-size: 15px; font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .route-sub { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type="text"], input[type="password"] {
+    flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: #0c1326; color: var(--text); font-size: 14px;
+  }
+  button.primary {
+    background: var(--accent); color: #fff; border: none; padding: 10px 16px;
+    border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px;
+  }
+  button.ghost, a.ghost {
+    background: #18233f; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 13px; border-radius: 10px; font-weight: 600; cursor: pointer;
+    font-size: 13px; text-decoration: none; display: inline-flex; align-items: center;
+  }
+  button.danger {
+    background: rgba(239, 68, 68, 0.15); color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4); padding: 6px 10px;
+    border-radius: 8px; cursor: pointer; font-size: 12px;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab {
+    padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    background: #0d152a; border: 1px solid var(--border); color: var(--muted);
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .short-code {
+    font-size: 40px; font-weight: 800; letter-spacing: 5px;
+    font-family: ui-monospace, Consolas, monospace; color: #93c5fd; margin: 4px 0;
+  }
+  .qr-box { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .qr-box img { width: 176px; height: 176px; border-radius: 12px; background: #fff; padding: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .tip {
+    background: rgba(79, 140, 255, 0.1); border: 1px solid rgba(79, 140, 255, 0.3);
+    border-radius: 12px; padding: 14px; font-size: 13px; color: #bfdbfe;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .err-banner {
+    background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #fecaca; margin-bottom: 14px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>P2P Remote Link <span id="roleTag" style="font-size:13px;color:var(--muted);font-weight:500;"></span></h1>
+    </div>
+    <div class="row">
+      <a id="hubLink" class="ghost" href="https://derp.prentice.top/hub" target="_blank">打开私有配对门户</a>
+      <div class="badge">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">初始化中...</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="errBanner" class="err-banner"></div>
+
+  <!-- Client Panel -->
+  <div id="clientPanel" style="display:none;">
+    <!-- Quick Pair Card (auto-highlighted when unpaired) -->
+    <div id="pairCard" class="card section hero-pair">
+      <div class="section-title">
+        <span id="pairTitle">新电脑一键配对家里主机</span>
+        <span id="pairedHostBadge" class="route-sub"></span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tab-code" onclick="selectPairTab('code')">6 位短码配对（最方便）</button>
+        <button class="tab" id="tab-pwd" onclick="selectPairTab('pwd')">主密码免查短码配对</button>
+        <button class="tab" id="tab-uri" onclick="selectPairTab('uri')">离线长邀请码</button>
+      </div>
+
+      <div id="pane-code" class="row">
+        <input id="codeInput" type="text" placeholder="输入在私有门户看到的 6 位短码（如 839-421）" maxlength="10" />
+        <button class="primary" onclick="pairByCode()">一键绑定</button>
+      </div>
+      <div id="pane-pwd" class="row" style="display:none;">
+        <input id="pwdInput" type="password" placeholder="直接输入私有门户主密码（自动拉取最新码并绑定）" />
+        <button class="primary" onclick="pairByPassword()">主密码一键绑定</button>
+      </div>
+      <div id="pane-uri" class="row" style="display:none;">
+        <input id="inviteInput" type="text" placeholder="粘贴离线 p2plink://invite/... 完整邀请码" />
+        <button class="primary" onclick="pairByURI()">绑定主机</button>
+      </div>
+      <div id="pairMsg" class="route-sub" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="tip section">
+      <div>
+        <strong>Moonlight 接入方式：</strong>在原版 Moonlight 中固定添加主机 <code>127.0.0.1</code> 即可；以后切任何线路都不用改 IP。
+      </div>
+      <button class="primary" onclick="copyLocalIP()">复制 127.0.0.1</button>
+    </div>
+
+    <div class="card section">
+      <div class="section-title"><span>一键切换三档线路</span></div>
+      <div id="clientRoutes" class="routes"></div>
+    </div>
+  </div>
+
+  <!-- Telemetry Metrics -->
+  <div class="grid">
+    <div class="card">
+      <div class="metric-label">当前传输路径</div>
+      <div id="mPath" class="metric-value">-</div>
+      <div id="mEndpoint" class="route-sub" style="margin-top:4px;">-</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">实时延迟 (RTT)</div>
+      <div id="mLatency" class="metric-value">-</div>
+      <div class="route-sub" style="margin-top:4px;">每 3 秒自动探测</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">实时速率 (TX / RX)</div>
+      <div id="mRate" class="metric-value">0 / 0 Mbps</div>
+      <div id="mTotal" class="route-sub" style="margin-top:4px;">累计 0 MB</div>
+    </div>
+    <div class="card">
+      <div class="metric-label">活跃流 / 丢弃超长包</div>
+      <div id="mFlows" class="metric-value">0 / 0</div>
+      <div class="route-sub" style="margin-top:4px;">安全拦截 47990 端口</div>
+    </div>
+  </div>
+
+  <!-- Host Panel -->
+  <div id="hostPanel" style="display:none;">
+    <div class="card section hero-pair">
+      <div class="section-title">
+        <span>实时自动生成配对短码（到期自动轮换，已同步至私有门户）</span>
+        <button class="ghost" onclick="rotateHostInvite()">立即换新码</button>
+      </div>
+      <div class="qr-box">
+        <img id="qrImg" alt="Invite QR" style="display:none;" />
+        <div style="flex:1;min-width:240px;">
+          <div id="hostShortCode" class="short-code">--- ---</div>
+          <div id="inviteExpire" class="route-sub" style="margin-bottom:10px;">正在自动生成...</div>
+          <div class="row">
+            <button class="primary" onclick="copyHostCode()">复制 6 位短码</button>
+            <button class="ghost" onclick="copyInvite()">复制离线长邀请码</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section">
+      <div class="section-title"><span>当前并行监听线路状态</span></div>
+      <div id="hostRoutes" class="routes"></div>
+    </div>
+
+    <div class="card section">
+      <div class="section-title"><span>已授权控制端设备（公私钥白名单）</span></div>
+      <table>
+        <thead>
+          <tr><th>设备名称</th><th>公钥摘要</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="deviceTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const PATH_LABELS = {
+  'p2p-direct': 'P2P 直连',
+  'derp-relay': 'DERP 中继',
+  'selfhosted-relay': '自建服务器直转',
+  'connecting': '连接中...',
+  'idle': '空闲待命',
+  'error': '连接异常'
+};
+
+let lastHostCode = '';
+let lastInviteURI = '';
+
+function selectPairTab(name) {
+  for (const k of ['code', 'pwd', 'uri']) {
+    document.getElementById('tab-' + k).classList.toggle('active', k === name);
+    document.getElementById('pane-' + k).style.display = k === name ? 'flex' : 'none';
+  }
+}
+
+async function copyLocalIP() {
+  await navigator.clipboard.writeText('127.0.0.1');
+  alert('已复制 127.0.0.1，打开 Moonlight 添加此地址即可');
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/status');
+    const st = await res.json();
+    document.getElementById('roleTag').textContent = st.role === 'host' ? '· 家里主机端' : '· 外网控制端';
+    document.getElementById('clientPanel').style.display = st.role === 'client' ? 'block' : 'none';
+    document.getElementById('hostPanel').style.display = st.role === 'host' ? 'block' : 'none';
+
+    const dot = document.getElementById('statusDot');
+    dot.className = 'dot ' + (st.connected ? 'ok' : (st.path_type === 'error' ? 'err' : 'warn'));
+    document.getElementById('statusText').textContent = st.connected ? ('已就绪 · ' + st.active_label) : (PATH_LABELS[st.path_type] || st.path_type);
+
+    document.getElementById('mPath').textContent = PATH_LABELS[st.path_type] || st.path_type;
+    document.getElementById('mEndpoint').textContent = st.peer_endpoint || '-';
+    document.getElementById('mLatency').textContent = st.latency_ms > 0 ? st.latency_ms.toFixed(1) + ' ms' : '-';
+    document.getElementById('mRate').textContent = `${st.tx_mbps.toFixed(1)} / ${st.rx_mbps.toFixed(1)} Mbps`;
+    const totalMB = ((st.tx_bytes + st.rx_bytes) / (1024 * 1024)).toFixed(2);
+    document.getElementById('mTotal').textContent = `累计 ${totalMB} MB`;
+    document.getElementById('mFlows').textContent = `${st.active_flows} / ${st.dropped_packets}`;
+
+    const errEl = document.getElementById('errBanner');
+    if (st.last_error) {
+      errEl.style.display = 'block';
+      errEl.textContent = st.last_error;
+    } else {
+      errEl.style.display = 'none';
+    }
+
+    if (st.role === 'client') {
+      renderClientRoutes(st);
+      refreshClientInfo();
+    } else if (st.role === 'host') {
+      renderHostRoutes(st);
+      refreshDevices();
+      refreshHostInvite();
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function refreshClientInfo() {
+  const res = await fetch('/api/client/info');
+  const info = await res.json();
+  if (info.hub_url) document.getElementById('hubLink').href = info.hub_url;
+  const pairCard = document.getElementById('pairCard');
+  if (info.paired) {
+    pairCard.classList.remove('hero-pair');
+    document.getElementById('pairTitle').textContent = '重新绑定 / 更换主机';
+    document.getElementById('pairedHostBadge').textContent = '已绑定主机：' + (info.paired_host_name || '家里主机');
+  } else {
+    pairCard.classList.add('hero-pair');
+    document.getElementById('pairTitle').textContent = '第一步：新电脑一键配对家里主机';
+    document.getElementById('pairedHostBadge').textContent = '尚未配对';
+  }
+}
+
+function renderClientRoutes(st) {
+  const el = document.getElementById('clientRoutes');
+  el.innerHTML = '';
+  for (const r of (st.routes || [])) {
+    const btn = document.createElement('button');
+    btn.className = 'route-btn' + (st.active_mode === r.mode ? ' active' : '');
+    btn.disabled = !r.ready;
+    btn.onclick = () => switchRoute(r.mode);
+    btn.innerHTML = `
+      <div class="route-name">
+        <span>${r.label}</span>
+        <span style="font-size:12px;color:${st.active_mode === r.mode ? '#60a5fa' : '#8b9bc0'}">${st.active_mode === r.mode ? '当前使用' : (r.ready ? '点击切换' : '需先配对')}</span>
+      </div>
+      <div class="route-sub">${r.address_hint || '配对后自动启用'}</div>
+    `;
+    el.appendChild(btn);
+  }
+}
+
+function renderHostRoutes(st) {
+  const el = document.getElementById('hostRoutes');
+  el.innerHTML = '';
+  for (const r of (st.routes || [])) {
+    const div = document.createElement('div');
+    div.className = 'route-btn' + (r.ready ? ' active' : '');
+    div.style.cursor = 'default';
+    div.innerHTML = `
+      <div class="route-name">
+        <span>${r.label}</span>
+        <span style="font-size:12px;color:${r.ready ? '#4ade80' : '#f87171'}">${r.ready ? '在线监听' : (r.enabled ? '启动失败' : '未启用')}</span>
+      </div>
+      <div class="route-sub">${r.error || r.address_hint || '-'}</div>
+    `;
+    el.appendChild(div);
+  }
+}
+
+async function switchRoute(mode) {
+  const res = await fetch('/api/client/switch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode })
+  });
+  if (!res.ok) alert(await res.text());
+  refresh();
+}
+
+async function doPair(endpoint, payload, inputId) {
+  const msg = document.getElementById('pairMsg');
+  msg.textContent = '正在校验并建立加密 P2P 授权...';
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    msg.textContent = '绑定失败：' + (data.error || res.statusText);
+  } else {
+    msg.textContent = '绑定成功！已自动启用成都自建 DERP P2P 线路，现在在 Moonlight 连接 127.0.0.1 即可。';
+    document.getElementById(inputId).value = '';
+    refresh();
+  }
+}
+
+function pairByCode() {
+  const code = document.getElementById('codeInput').value.trim();
+  if (code) doPair('/api/client/pair-code', { code }, 'codeInput');
+}
+function pairByPassword() {
+  const password = document.getElementById('pwdInput').value;
+  if (password) doPair('/api/client/pair-password', { password }, 'pwdInput');
+}
+function pairByURI() {
+  const invite = document.getElementById('inviteInput').value.trim();
+  if (invite) doPair('/api/client/pair', { invite }, 'inviteInput');
+}
+
+async function refreshHostInvite() {
+  const res = await fetch('/api/host/invite');
+  if (!res.ok) return;
+  const inv = await res.json();
+  if (!inv.short_code) return;
+  lastHostCode = inv.short_code;
+  lastInviteURI = inv.uri || '';
+  document.getElementById('hostShortCode').textContent = lastHostCode.slice(0,3) + '-' + lastHostCode.slice(3);
+  const secLeft = Math.max(0, Math.floor((new Date(inv.expires_at) - Date.now()) / 1000));
+  document.getElementById('inviteExpire').textContent = `有效期剩余 ${Math.floor(secLeft/60)}分${secLeft%60}秒（自动轮换）`;
+  if (inv.qr_data_url) {
+    const img = document.getElementById('qrImg');
+    img.src = inv.qr_data_url;
+    img.style.display = 'block';
+  }
+}
+
+async function rotateHostInvite() {
+  await fetch('/api/host/invite', { method: 'POST' });
+  refreshHostInvite();
+}
+
+async function copyHostCode() {
+  if (!lastHostCode) return;
+  await navigator.clipboard.writeText(lastHostCode);
+  alert('已复制 6 位短码：' + lastHostCode);
+}
+
+async function copyInvite() {
+  if (!lastInviteURI) return;
+  await navigator.clipboard.writeText(lastInviteURI);
+  alert('已复制离线长邀请码');
+}
+
+async function refreshDevices() {
+  const res = await fetch('/api/host/devices');
+  const list = await res.json();
+  const tbody = document.getElementById('deviceTable');
+  if (!list || list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">暂无已授权设备</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(d => `
+    <tr>
+      <td>${d.name}</td>
+      <td style="font-family:monospace;">${d.key.slice(0, 18)}...</td>
+      <td style="color:${d.revoked ? '#f87171' : '#4ade80'}">${d.revoked ? '已吊销' : '已授权'}</td>
+      <td>${d.revoked ? '-' : `<button class="danger" onclick="revokeDevice('${d.key}')">吊销授权</button>`}</td>
+    </tr>
+  `).join('');
+}
+
+async function revokeDevice(key) {
+  if (!confirm('确定吊销该设备的远程接入授权并立即断开连接？')) return;
+  await fetch('/api/host/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key })
+  });
+  refreshDevices();
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

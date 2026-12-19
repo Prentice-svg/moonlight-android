@@ -19,6 +19,23 @@
         android:textSize="@dimen/home_title_text_size"
         android:textStyle="bold" />
 
+    <TextView
+        android:id="@+id/p2pLinkButton"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/home_header_action_size"
+        android:layout_marginEnd="@dimen/home_header_action_gap"
+        android:background="@drawable/bg_home_circle_button"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minWidth="56dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="P2P"
+        android:textColor="#60A5FA"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
     <ImageButton
         android:id="@+id/settingsButton"
         android:layout_width="@dimen/home_header_action_size"
