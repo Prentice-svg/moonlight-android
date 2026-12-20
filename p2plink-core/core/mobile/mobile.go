@@ -90,6 +90,23 @@ func (c *TunnelController) PairByShortCode(code string) error {
 	return app.PairClientByShortCode(context.Background(), code)
 }
 
+// PairByInviteURI redeems a scanned QR code (p2plink://invite/... or 6-digit code)
+// and returns JSON {"host_id","host_name","local_bind_ip"} for immediate Moonlight sync.
+func (c *TunnelController) PairByInviteURI(uri string) (string, error) {
+	c.mu.Lock()
+	app := c.app
+	c.mu.Unlock()
+	if app == nil {
+		return "", errors.New("controller not started")
+	}
+	rec, err := app.PairClientByInviteURI(context.Background(), uri)
+	if err != nil {
+		return "", err
+	}
+	data, _ := json.Marshal(rec)
+	return string(data), nil
+}
+
 // Stop shuts down the embedded multi-host engine cleanly.
 func (c *TunnelController) Stop() {
 	c.mu.Lock()

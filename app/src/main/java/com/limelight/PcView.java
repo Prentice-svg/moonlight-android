@@ -188,6 +188,47 @@ public class PcView extends Activity {
         }
     };
 
+    private void updateP2PCardSummary() {
+        final TextView subtitle = findViewById(R.id.homeP2pSubtitle);
+        if (subtitle == null) {
+            return;
+        }
+        P2PLinkManager.getInstance().fetchStatusSummary(text -> {
+            if (!isFinishing()) {
+                subtitle.setText(text);
+            }
+        });
+    }
+
+    private void launchP2PQRScanner() {
+        com.limelight.utils.RemotePlayScanner scanner = new com.limelight.utils.RemotePlayScanner();
+        scanner.setP2PLinkResult(decoded -> {
+            Toast.makeText(PcView.this, "已扫码，正在加密连接并分配新地址...", Toast.LENGTH_SHORT).show();
+            P2PLinkManager.getInstance().pairByScannedQR(
+                    PcView.this,
+                    decoded,
+                    managerBinder,
+                    new P2PLinkManager.PairCallback() {
+                        @Override
+                        public void onSuccess(String hostName, String bindIP) {
+                            Toast.makeText(PcView.this,
+                                    "已接入 " + hostName + "（地址 " + bindIP + "）",
+                                    Toast.LENGTH_LONG).show();
+                            updateP2PCardSummary();
+                            refreshHosts();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            Toast.makeText(PcView.this,
+                                    "扫码接入失败：" + message,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+        });
+        scanner.show(getFragmentManager(), "p2p_home_qr_scanner");
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -245,11 +286,25 @@ public class PcView extends Activity {
         if(!TextUtils.isEmpty(pref.screenLabel)){
             tx_label.setText(pref.screenLabel);
         }
+        View p2pScanButton = findViewById(R.id.p2pScanButton);
+        if (p2pScanButton != null) {
+            p2pScanButton.setOnClickListener(v -> launchP2PQRScanner());
+        }
         View p2pLinkButton = findViewById(R.id.p2pLinkButton);
         if (p2pLinkButton != null) {
             p2pLinkButton.setOnClickListener(v ->
                     startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
         }
+        View homeP2pCard = findViewById(R.id.homeP2pCard);
+        if (homeP2pCard != null) {
+            homeP2pCard.setOnClickListener(v ->
+                    startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
+        }
+        View homeP2pScanPill = findViewById(R.id.homeP2pScanPill);
+        if (homeP2pScanPill != null) {
+            homeP2pScanPill.setOnClickListener(v -> launchP2PQRScanner());
+        }
+        updateP2PCardSummary();
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton helpButton = findViewById(R.id.helpButton);
         ImageButton axButton = findViewById(R.id.axiButton);
@@ -528,6 +583,7 @@ public class PcView extends Activity {
         inForeground = true;
         startComputerUpdates();
         P2PLinkManager.getInstance().syncBoundHosts(managerBinder);
+        updateP2PCardSummary();
         registerInputDeviceListener();
         updateControllerCard();
     }

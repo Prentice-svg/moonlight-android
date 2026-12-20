@@ -44,8 +44,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/home_info_card_height"
                 android:layout_marginTop="12dp"
-                android:nextFocusDown="@id/hostCarousel"
+                android:nextFocusDown="@id/homeP2pCard"
                 android:nextFocusUp="@id/axiButton" />
+
+            <include
+                layout="@layout/view_home_p2p_card"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/home_info_card_height"
+                android:layout_marginTop="12dp" />
 
             <include
                 layout="@layout/view_home_host_header"

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -53,6 +54,7 @@ type ClientIdentity struct {
 type InvitePayload struct {
 	Version              int       `json:"v"`
 	HostName             string    `json:"host_name"`
+	HostOS               string    `json:"host_os,omitempty"`
 	Token                string    `json:"token"`
 	ExpiresAt            time.Time `json:"expires_at"`
 	TailcatPublicAddr    string    `json:"tailcat_public_addr,omitempty"`
@@ -214,6 +216,7 @@ func (s *Store) CreateInvite(hostName, pubAddr, selfAddr, derpURL, relayHost str
 	payload := InvitePayload{
 		Version:              1,
 		HostName:             hostName,
+		HostOS:               runtime.GOOS + "/" + runtime.GOARCH,
 		Token:                token,
 		ExpiresAt:            expires,
 		TailcatPublicAddr:    pubAddr,

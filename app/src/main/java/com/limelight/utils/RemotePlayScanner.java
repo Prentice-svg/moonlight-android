@@ -47,6 +47,7 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
 
     private Result result;
     private boolean pairing;
+    private boolean p2pLink;
     private boolean permissionRequested;
     private View cancel;
 
@@ -56,13 +57,23 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
 
     public void setPairingResult(Result result) {
         pairing = true;
+        p2pLink = false;
+        setResult(result);
+    }
+
+    public void setP2PLinkResult(Result result) {
+        p2pLink = true;
+        pairing = false;
         setResult(result);
     }
 
     @Override
     public Dialog onCreateDialog(Bundle state) {
         View content = getActivity().getLayoutInflater().inflate(R.layout.dialog_remote_play_scan, null);
-        if (pairing) {
+        if (p2pLink) {
+            android.widget.TextView title = content.findViewById(R.id.remotePlayScanTitle);
+            title.setText("扫描新设备二维码");
+        } else if (pairing) {
             android.widget.TextView title = content.findViewById(R.id.remotePlayScanTitle);
             title.setText(R.string.qr_pair_scan);
         }
@@ -263,10 +274,19 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
                     if (camera != source) {
                         return;
                     }
-                    if (decoded != null && decoded.startsWith(pairing ? QrPairing.PREFIX : "mpr1:") && result != null) {
+                    boolean matched = false;
+                    if (decoded != null && result != null) {
+                        String trimmed = decoded.trim();
+                        if (p2pLink) {
+                            matched = trimmed.startsWith("p2plink://invite/") || trimmed.matches("\\d{6}");
+                        } else {
+                            matched = trimmed.startsWith(pairing ? QrPairing.PREFIX : "mpr1:");
+                        }
+                    }
+                    if (matched) {
                         closeCamera();
                         dismissAllowingStateLoss();
-                        result.accept(decoded);
+                        result.accept(decoded.trim());
                     } else {
                         readFrame(active, reader, size);
                     }

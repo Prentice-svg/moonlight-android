@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/prentice/p2p-remote-link/core/config"
+	"github.com/prentice/p2p-remote-link/core/pairing"
 	"github.com/prentice/p2p-remote-link/core/telemetry"
 )
 
@@ -345,7 +346,15 @@ func (m *MultiHostClient) pairViaHubEndpoint(ctx context.Context, apiPath string
 
 // PairByInviteURI performs the WireGuard pairing handshake with the target host,
 // assigns a dedicated loopback IP, persists it, and immediately starts forwarding.
+// If a 6-digit numeric short code is supplied instead of a p2plink:// URI, it automatically
+// delegates to PairByShortCode so QR/manual inputs work uniformly.
 func (m *MultiHostClient) PairByInviteURI(ctx context.Context, uri string) (PairedHostRecord, error) {
+	trimmed := strings.TrimSpace(uri)
+	if len(trimmed) == 6 && isAllDigits(trimmed) {
+		return m.PairByShortCode(ctx, trimmed)
+	}
+	decodedPayload, _ := pairing.DecodeInvite(trimmed)
+
 	tmpCfg := config.DefaultClientConfig(m.stateDir)
 	tmpCfg.DeviceName = m.state.DeviceName
 	tmpCfg.HubURL = m.state.HubURL
@@ -354,7 +363,7 @@ func (m *MultiHostClient) PairByInviteURI(ctx context.Context, uri string) (Pair
 		return PairedHostRecord{}, err
 	}
 	tmpEng.cfgPath = filepath.Join(m.stateDir, ".tmp_pair_ignore.json")
-	pairedCfg, err := tmpEng.PairWithInvite(ctx, uri)
+	pairedCfg, err := tmpEng.PairWithInvite(ctx, trimmed)
 	tmpEng.Stop()
 	if err != nil {
 		return PairedHostRecord{}, err
@@ -370,6 +379,7 @@ func (m *MultiHostClient) PairByInviteURI(ctx context.Context, uri string) (Pair
 	rec := PairedHostRecord{
 		HostID:               hostID,
 		HostName:             hostID,
+		HostOS:               decodedPayload.HostOS,
 		LocalBindIP:          bindIP,
 		ActiveMode:           pairedCfg.ActiveMode,
 		TailcatPublicAddr:    pairedCfg.TailcatPublicAddr,
@@ -536,6 +546,15 @@ func RegisterHostWithHub(ctx context.Context, hubURL, password, hostName string)
 		return "", "", "", fmt.Errorf("门户返回错误 HTTP %d", resp.StatusCode)
 	}
 	return res.HubSecret, res.SelfHostedDERPMapURL, res.RelayServerHost, nil
+}
+
+func isAllDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 func sanitizeID(s string) string {

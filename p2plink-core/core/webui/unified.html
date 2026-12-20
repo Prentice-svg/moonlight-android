@@ -50,11 +50,10 @@
     margin-bottom: 10px;
   }
   .brand-logo {
-    width: 36px; height: 36px; border-radius: 11px;
-    background: linear-gradient(135deg, #3b82f6, #06b6d4);
-    display: grid; place-items: center;
-    box-shadow: 0 6px 18px rgba(59, 130, 246, 0.38);
+    width: 38px; height: 38px; border-radius: 11px; overflow: hidden;
+    box-shadow: 0 6px 18px rgba(124, 58, 237, 0.38); flex-shrink: 0;
   }
+  .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
   .brand-sub { font-size: 11px; color: var(--text-2); margin-top: 1px; }
 
@@ -311,6 +310,99 @@
   .toast.err { border-color: rgba(239,68,68,0.5); color: #fecaca; }
   @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform:none; } }
 
+  /* Android Embedded Moonlight Cosmic Violet Glass Theme */
+  body.moonlight-theme {
+    --bg: #050711;
+    --sidebar: #090b1a;
+    --surface: #141329;
+    --surface-2: #191732;
+    --surface-hover: #221f42;
+    --border: rgba(255, 255, 255, 0.13);
+    --border-strong: rgba(146, 117, 209, 0.55);
+    --text: #f7f5ff;
+    --text-2: #a5a0b8;
+    --text-3: #78728f;
+    --primary: #7c3aed;
+    --primary-2: #5b21b6;
+    --cyan: #9275d1;
+    --green: #42d69b;
+    --amber: #ffb454;
+    --red: #ff6b7a;
+    background: linear-gradient(135deg, #0b081d 0%, #050711 55%, #030a11 100%);
+  }
+  body.moonlight-theme .sidebar { display: none !important; }
+  body.moonlight-theme .main {
+    padding: 12px 14px 28px 14px;
+    background: radial-gradient(circle at 85% 0%, rgba(124,58,237,0.18), transparent 50%);
+  }
+  body.moonlight-theme .topbar { display: none; }
+  body.moonlight-theme .device-card {
+    background: linear-gradient(135deg, rgba(20,19,41,0.92), rgba(9,11,26,0.88));
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
+  }
+  body.moonlight-theme .os-avatar {
+    background: rgba(124,58,237,0.18);
+    border-color: rgba(124,58,237,0.42);
+    color: #c4b5fd;
+  }
+  body.moonlight-theme .addr-bar {
+    background: rgba(124,58,237,0.11);
+    border-color: rgba(146,117,209,0.42);
+  }
+  body.moonlight-theme .addr-code { color: #c4b5fd; }
+  body.moonlight-theme .btn-primary {
+    background: linear-gradient(135deg, #7c3aed, #6d28d9);
+    box-shadow: 0 6px 18px rgba(124,58,237,0.38);
+  }
+  body.moonlight-theme .seg-btn.active {
+    background: #7c3aed;
+    box-shadow: 0 2px 10px rgba(124,58,237,0.45);
+  }
+  body.moonlight-theme .toast {
+    background: #191732;
+    border-color: rgba(146,117,209,0.45);
+  }
+
+  /* Android Hero Banner Card */
+  .mobile-hero {
+    display: none;
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.15);
+    margin-bottom: 14px;
+    min-height: 152px;
+    background: #090b1a;
+    box-shadow: 0 14px 32px rgba(0,0,0,0.45);
+  }
+  body.moonlight-theme .mobile-hero { display: block; }
+  .mobile-hero-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: left center; opacity: 0.78;
+  }
+  .mobile-hero-scrim {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(5,7,17,0.28) 0%, rgba(11,8,29,0.82) 48%, rgba(9,11,26,0.95) 100%);
+  }
+  .mobile-hero-body {
+    position: relative; z-index: 2;
+    padding: 16px 16px 15px 16px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  }
+  .mobile-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mobile-hero-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(124,58,237,0.28); border: 1px solid rgba(167,139,250,0.45); color: #ddd6fe;
+  }
+  .mobile-hero-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; }
+  .btn-glass {
+    background: rgba(255,255,255,0.08); color: #f7f5ff;
+    border: 1px solid rgba(255,255,255,0.18); backdrop-filter: blur(8px);
+  }
+  .btn-glass:hover { background: rgba(255,255,255,0.14); }
+
   /* Responsive Mobile (Android WebView) */
   @media (max-width: 780px) {
     .shell { flex-direction: column; }
@@ -335,12 +427,10 @@
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-logo">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>
-        </svg>
+        <img src="/assets/icon.jpg" alt="P2P Link" />
       </div>
       <div>
-        <div class="brand-name">P2P Link</div>
+        <div class="brand-name">P2P·月光</div>
         <div id="platSub" class="brand-sub">多设备远程桌面</div>
       </div>
     </div>
@@ -378,14 +468,46 @@
   <main class="main">
     <!-- VIEW 1: My Remote Devices -->
     <section id="view-devices">
+      <!-- Android Native-Fused Cosmic Violet Hero -->
+      <div class="mobile-hero">
+        <img class="mobile-hero-bg" src="/assets/banner.jpg" alt="P2P Moonlight" />
+        <div class="mobile-hero-scrim"></div>
+        <div class="mobile-hero-body">
+          <div class="mobile-hero-top">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="/assets/icon.jpg" alt="" style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);" />
+              <div>
+                <div style="font-size:15px;font-weight:700;color:#f7f5ff;">P2P 多主机直连</div>
+                <div id="mobileHeroSub" style="font-size:11.5px;color:#a5a0b8;">扫码即可接入新电脑，自动分配独立地址</div>
+              </div>
+            </div>
+            <span id="mobileHeroPill" class="mobile-hero-badge">0 台主机</span>
+          </div>
+          <div class="mobile-hero-actions">
+            <button class="btn btn-primary" onclick="triggerQRScan()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4" rx="0.5"/><rect x="13" y="7" width="4" height="4" rx="0.5"/><rect x="7" y="13" width="4" height="4" rx="0.5"/><path d="M14 14h3v3h-3z"/></svg>
+              扫码添加设备
+            </button>
+            <button class="btn btn-glass" onclick="openAddModal()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+              输码 / 门户接入
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="topbar">
         <div>
           <h1 class="page-title">我的设备</h1>
-          <div class="page-desc">每台设备自动分配独立本地地址，Moonlight 可同时并排显示并自由切换线路</div>
+          <div class="page-desc">每台新设备自动分配独立本地地址，Moonlight 可同时并排显示并自由切换线路</div>
         </div>
         <div class="search-wrap">
           <input id="searchBox" class="search-input" type="text" placeholder="搜索设备名称 / IP..." oninput="renderDeviceGrid()" />
-          <button class="btn btn-primary" onclick="openAddModal()">
+          <button class="btn btn-secondary" onclick="openAddModal('uri')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+            扫码 / 链接
+          </button>
+          <button class="btn btn-primary" onclick="openAddModal('pwd')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
             添加设备
           </button>
@@ -394,9 +516,13 @@
 
       <div id="deviceGrid" class="device-grid"></div>
       <div id="emptyState" class="empty-state" style="display:none;">
-        <div style="font-size:18px;font-weight:700;margin-bottom:8px;">还没有添加任何远程设备</div>
-        <div style="color:var(--text-2);font-size:13px;margin-bottom:18px;">点击下方按钮，输入主密码或 6 位配对码即可把 3700X、Mac mini M4 等设备全部加入列表</div>
-        <button class="btn btn-primary" onclick="openAddModal()">+ 添加第一台设备</button>
+        <img src="/assets/icon.jpg" alt="" style="width:58px;height:58px;border-radius:16px;margin-bottom:14px;box-shadow:0 10px 24px rgba(124,58,237,0.35);" />
+        <div style="font-size:17px;font-weight:700;margin-bottom:8px;">还没有添加任何远程设备</div>
+        <div style="color:var(--text-2);font-size:13px;margin-bottom:18px;line-height:1.6;">新电脑开启本机被控后会立即生成专属二维码；手机扫一扫或输入 6 位配对码，即可自动分配独立地址并接入</div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="triggerQRScan()">扫一扫添加设备</button>
+          <button class="btn btn-secondary" onclick="openAddModal('pwd')">主密码 / 6位码接入</button>
+        </div>
       </div>
     </section>
 
@@ -417,15 +543,17 @@
       <div id="sunshineBanner" class="panel-card" style="padding:14px 18px;"></div>
 
       <!-- Setup Card when OFF -->
-      <div id="hostSetupCard" class="panel-card" style="display:none;max-width:560px;">
-        <h2 style="margin:0 0 8px 0;font-size:16px;">为本机命名并上线到私有门户</h2>
+      <div id="hostSetupCard" class="panel-card" style="display:none;max-width:580px;">
+        <h2 style="margin:0 0 8px 0;font-size:16px;">一键生成新设备地址与专属二维码</h2>
         <div style="color:var(--text-2);font-size:13px;margin-bottom:16px;line-height:1.6;">
-          起一个好辨认的名字（例如「客厅 3700X」「书房 Mac mini M4」「办公室电脑」），输入一次私有门户主密码即可上线。
+          新电脑安装后无需繁琐配置：起个名字直接点击下方按钮，就会立即生成专属 P2P 地址与可扫描二维码（手机端「P2P·月光」扫一扫即可秒连）。若填写私有门户主密码，还会同步上架到云端门户。
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <input id="setupHostName" class="field-input" type="text" placeholder="本机设备名称" />
-          <input id="setupHostPwd" class="field-input" type="password" placeholder="输入私有门户主密码" />
-          <div><button class="btn btn-primary" onclick="enableHostNow()">立即上线本机</button></div>
+          <input id="setupHostName" class="field-input" type="text" placeholder="本机设备名称（例如：书房 Mac mini M4、客厅 3700X）" />
+          <input id="setupHostPwd" class="field-input" type="password" placeholder="可选：私有门户主密码（留空则直接免密生成扫码二维码）" />
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+            <button class="btn btn-primary" onclick="enableHostNow()">立即开启并生成二维码</button>
+          </div>
         </div>
       </div>
 
@@ -484,9 +612,9 @@
       <button class="btn-icon" onclick="closeAddModal()">✕</button>
     </div>
     <div class="tabs">
-      <button class="tab active" id="mt-pwd" onclick="setModalTab('pwd')">主密码发现全部设备</button>
+      <button class="tab active" id="mt-pwd" onclick="setModalTab('pwd')">门户一键发现</button>
       <button class="tab" id="mt-code" onclick="setModalTab('code')">6 位配对码</button>
-      <button class="tab" id="mt-uri" onclick="setModalTab('uri')">离线邀请码</button>
+      <button class="tab" id="mt-uri" onclick="setModalTab('uri')">扫码 / 邀请码</button>
     </div>
 
     <div id="mp-pwd">
@@ -505,10 +633,18 @@
     </div>
 
     <div id="mp-uri" style="display:none;">
+      <div id="qrScanBox" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="nativeScanBtn" class="btn btn-primary" style="flex:1;display:none;" onclick="startNativeQRScan()">打开摄像头扫一扫</button>
+        <label class="btn btn-secondary" style="flex:1;cursor:pointer;">
+          识别二维码截图
+          <input id="qrFileInput" type="file" accept="image/*" style="display:none;" onchange="decodeQRImageFile(this)" />
+        </label>
+      </div>
       <div style="display:flex;gap:8px;">
-        <input id="mUriInput" class="field-input" type="text" placeholder="粘贴 p2plink://invite/..." />
+        <input id="mUriInput" class="field-input" type="text" placeholder="或直接粘贴 p2plink://invite/..." />
         <button class="btn btn-primary" onclick="pairByURI()">绑定</button>
       </div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:8px;">绑定成功后会自动为该设备分配全新本地地址（127.0.0.X）并同步到 Moonlight。</div>
     </div>
   </div>
 </div>
@@ -578,9 +714,77 @@ function osIconSVG(osStr, name) {
   return { cls: 'win', svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.55 10.35 4.5v7.1H3V5.55zm8.25-1.18L21 3v8.6h-9.75V4.37zM3 12.4h7.35v7.1L3 18.45V12.4zm8.25 0H21V21l-9.75-1.37V12.4z"/></svg>' };
 }
 
-function openAddModal() {
+const isAndroidEmbed = new URLSearchParams(location.search).get('embed') === 'android' || !!window.P2PLinkAndroid;
+if (isAndroidEmbed) {
+  document.body.classList.add('moonlight-theme');
+}
+if (window.P2PLinkAndroid && window.P2PLinkAndroid.scanQR) {
+  const nBtn = document.getElementById('nativeScanBtn');
+  if (nBtn) nBtn.style.display = 'inline-flex';
+}
+
+function triggerQRScan() {
+  if (window.P2PLinkAndroid && window.P2PLinkAndroid.scanQR) {
+    window.P2PLinkAndroid.scanQR();
+    return;
+  }
+  openAddModal('uri');
+}
+
+function startNativeQRScan() {
+  closeAddModal();
+  if (window.P2PLinkAndroid && window.P2PLinkAndroid.scanQR) {
+    window.P2PLinkAndroid.scanQR();
+  }
+}
+
+window.onNativeQRScanned = async function(raw) {
+  const text = (raw || '').trim();
+  if (!text) return;
+  toast('已识别二维码，正在加密握手并分配新地址...');
+  const res = await fetch('/api/client/pair-uri', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ invite: text })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(d.error || '扫码绑定失败', 'err'); return; }
+  toast(`已添加 ${d.host_name}（新地址 ${d.local_bind_ip}）`);
+  closeAddModal();
+  refresh();
+  if (window.P2PLinkAndroid && window.P2PLinkAndroid.onHostChanged) {
+    window.P2PLinkAndroid.onHostChanged();
+  }
+};
+
+async function decodeQRImageFile(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  input.value = '';
+  if (!('BarcodeDetector' in window)) {
+    toast('当前浏览器不支持本地图片识码，请直接复制粘贴邀请链接或用手机端扫一扫', 'err');
+    return;
+  }
+  try {
+    const bmp = await createImageBitmap(file);
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    const codes = await detector.detect(bmp);
+    if (!codes.length || !codes[0].rawValue) {
+      toast('图片中未识别到有效二维码', 'err');
+      return;
+    }
+    document.getElementById('mUriInput').value = codes[0].rawValue;
+    await pairByURI();
+  } catch (e) {
+    toast('识别二维码图片失败：' + (e.message || e), 'err');
+  }
+}
+
+function openAddModal(defaultTab) {
   document.getElementById('addModal').classList.add('open');
-  document.getElementById('mPwdInput').focus();
+  if (defaultTab) setModalTab(defaultTab);
+  const focusMap = { pwd: 'mPwdInput', code: 'mCodeInput', uri: 'mUriInput' };
+  const target = document.getElementById(focusMap[defaultTab || 'pwd']);
+  if (target) target.focus();
 }
 function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
 
@@ -760,9 +964,8 @@ async function toggleHostMaster() {
 
 async function enableHostNow() {
   const hostName = document.getElementById('setupHostName').value.trim();
-  const password = document.getElementById('setupHostPwd').value;
-  if (!password) { toast('请输入私有门户主密码', 'err'); return; }
-  toast('正在上线本机并同步 6 位配对码...');
+  const password = document.getElementById('setupHostPwd').value.trim();
+  toast(password ? '正在上线本机并同步至云端门户...' : '正在免密启动本机被控并生成专属二维码...');
   const res = await fetch('/api/app/setup-host', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ host_name: hostName, password })
@@ -770,7 +973,7 @@ async function enableHostNow() {
   const d = await res.json().catch(() => ({}));
   if (!res.ok) { toast(d.error || '上线失败', 'err'); return; }
   document.getElementById('setupHostPwd').value = '';
-  toast('本机已上线，其他设备现在可以发现并控制本机');
+  toast(password ? '本机已上线，支持扫码或通过云端门户发现' : '已开启被控！用手机端扫右侧二维码即可秒连');
   refresh();
 }
 
@@ -886,7 +1089,7 @@ function renderHostView(st) {
     const secLeft = Math.max(0, Math.floor((new Date(inv.expires_at) - Date.now()) / 1000));
     const pct = Math.min(100, Math.max(0, (secLeft / 300) * 100));
     document.getElementById('codeProgress').style.width = pct + '%';
-    document.getElementById('selfCodeMeta').textContent = `有效期剩余 ${Math.floor(secLeft/60)} 分 ${secLeft%60} 秒 · 自动同步门户`;
+    document.getElementById('selfCodeMeta').textContent = `有效期剩余 ${Math.floor(secLeft/60)} 分 ${secLeft%60} 秒 · ${st.hub_connected ? '已同步云端门户，支持扫码/输短码' : '本机扫码直连模式（打开手机扫右侧二维码）'}`;
     if (inv.qr_data_url) {
       const img = document.getElementById('selfQrImg');
       img.src = inv.qr_data_url;
@@ -926,6 +1129,15 @@ async function refresh() {
     const cnt = document.getElementById('navDevCount');
     cnt.textContent = String(hosts.length);
     cnt.className = 'nav-badge ' + (hosts.length > 0 ? 'live' : '');
+    const mPill = document.getElementById('mobileHeroPill');
+    const mSub = document.getElementById('mobileHeroSub');
+    if (mPill) mPill.textContent = `${hosts.length} 台主机`;
+    if (mSub) {
+      const onlineCnt = hosts.filter(h => h.snapshot && h.snapshot.connected).length;
+      mSub.textContent = hosts.length > 0
+        ? `已连接 ${onlineCnt}/${hosts.length} 台主机 · 每台独立本地地址`
+        : '扫码即可接入新电脑，自动分配独立地址';
+    }
 
     const hb = document.getElementById('navHostBadge');
     hb.textContent = st.host_enabled ? '在线' : '关闭';

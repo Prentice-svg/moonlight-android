@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,12 @@ import (
 
 //go:embed unified.html
 var unifiedHTML []byte
+
+//go:embed assets/icon.jpg
+var brandIconJPG []byte
+
+//go:embed assets/banner.jpg
+var brandBannerJPG []byte
 
 // AppProfile persists bidirectional capabilities on desktop (Windows/macOS)
 // while keeping Android strictly client-only.
@@ -94,6 +101,16 @@ func (a *UnifiedApp) Start(parentCtx context.Context) error {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(unifiedHTML)
+	})
+	mux.HandleFunc("/assets/icon.jpg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(brandIconJPG)
+	})
+	mux.HandleFunc("/assets/banner.jpg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(brandBannerJPG)
 	})
 
 	mux.HandleFunc("/api/app/state", a.handleState)
@@ -230,6 +247,9 @@ func (a *UnifiedApp) handleState(w http.ResponseWriter, r *http.Request) {
 	if hostEnabled && host != nil {
 		resp["host_snapshot"] = host.Snapshot()
 		resp["host_devices"] = host.ListDevices()
+		var hcfg config.HostConfig
+		_ = config.LoadJSON(filepath.Join(a.stateDir, "host_config.json"), &hcfg)
+		resp["hub_connected"] = hcfg.HubHostSecret != ""
 		if inv, err := host.CurrentInvite(false); err == nil {
 			resp["host_invite"] = inv
 		}
@@ -253,22 +273,33 @@ func (a *UnifiedApp) handleSetupHost(w http.ResponseWriter, r *http.Request) {
 	if body.HostName == "" {
 		body.HostName, _ = os.Hostname()
 	}
-	secret, derpURL, relayHost, err := engine.RegisterHostWithHub(r.Context(), config.DefaultHubURL, body.Password, body.HostName)
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
-		return
-	}
 	cfg := config.DefaultHostConfig(a.stateDir)
+	_ = config.LoadJSON(filepath.Join(a.stateDir, "host_config.json"), &cfg)
+	cfg.StateDir = a.stateDir
 	cfg.HostName = body.HostName
-	cfg.HubURL = config.DefaultHubURL
-	cfg.HubHostSecret = secret
-	if derpURL != "" {
-		cfg.SelfHostedDERPMapURL = derpURL
+	if cfg.SelfHostedDERPMapURL == "" {
+		cfg.SelfHostedDERPMapURL = config.DefaultChengduDERPMapURL
 	}
-	cfg.RelayServerHost = relayHost
+	pw := strings.TrimSpace(body.Password)
+	if pw != "" {
+		secret, derpURL, relayHost, err := engine.RegisterHostWithHub(r.Context(), config.DefaultHubURL, pw, body.HostName)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+			return
+		}
+		cfg.HubURL = config.DefaultHubURL
+		cfg.HubHostSecret = secret
+		if derpURL != "" {
+			cfg.SelfHostedDERPMapURL = derpURL
+		}
+		cfg.RelayServerHost = relayHost
+	} else if cfg.HubHostSecret == "" {
+		// Standalone QR-only mode on a brand-new host: isolate from 3700X's frp relay IP
+		cfg.RelayServerHost = ""
+	}
 
 	a.mu.Lock()
-	err = a.startHostWithConfigLocked(cfg)
+	err := a.startHostWithConfigLocked(cfg)
 	a.mu.Unlock()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -570,4 +601,16 @@ func (a *UnifiedApp) PairClientByShortCode(ctx context.Context, code string) err
 	}
 	_, err := mc.PairByShortCode(ctx, code)
 	return err
+}
+
+// PairClientByInviteURI pairs a host directly from a scanned QR code (p2plink://invite/... or 6-digit code)
+// and returns the newly allocated host record (including its dedicated 127.0.0.X loopback IP).
+func (a *UnifiedApp) PairClientByInviteURI(ctx context.Context, uri string) (engine.PairedHostRecord, error) {
+	a.mu.Lock()
+	mc := a.clients
+	a.mu.Unlock()
+	if mc == nil {
+		return engine.PairedHostRecord{}, os.ErrInvalid
+	}
+	return mc.PairByInviteURI(ctx, uri)
 }

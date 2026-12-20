@@ -27,5 +27,9 @@
 -keep class mobile.** { *; }
 -keep class go.** { *; }
 -keep class com.limelight.p2plink.** { *; }
+-keepattributes *Annotation*,JavascriptInterface
+-keepclassmembers class com.limelight.p2plink.** {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -dontwarn javax.jmdns.impl.DNSCache
 -dontwarn org.slf4j.**
