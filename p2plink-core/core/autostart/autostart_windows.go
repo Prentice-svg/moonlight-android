@@ -5,14 +5,17 @@ package autostart
 import (
 	"fmt"
 	"os"
-	"os/exec"
-	"strings"
+
+	"golang.org/x/sys/windows/registry"
 )
 
-const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-const regValue = `P2PRemoteLink`
+const (
+	runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
+	regValue   = `P2PRemoteLink`
+)
 
-// Enable registers the current executable in HKCU Run (requires zero admin/UAC privileges).
+// Enable registers the current executable in HKCU Run via native Win32 Registry API
+// (zero subprocess spawning, zero console window flashes, zero admin/UAC required).
 func Enable(args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -22,21 +25,35 @@ func Enable(args ...string) error {
 	for _, a := range args {
 		cmdLine += " " + a
 	}
-	out, err := exec.Command("reg", "add", regKey, "/v", regValue, "/t", "REG_SZ", "/d", cmdLine, "/f").CombinedOutput()
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("reg add failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("open registry Run key: %w", err)
+	}
+	defer k.Close()
+	if err := k.SetStringValue(regValue, cmdLine); err != nil {
+		return fmt.Errorf("write registry Run value: %w", err)
 	}
 	return nil
 }
 
-// Disable removes the HKCU Run entry.
+// Disable removes the HKCU Run entry via native Win32 Registry API.
 func Disable() error {
-	_ = exec.Command("reg", "delete", regKey, "/v", regValue, "/f").Run()
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+	if err != nil {
+		return nil
+	}
+	defer k.Close()
+	_ = k.DeleteValue(regValue)
 	return nil
 }
 
-// IsEnabled checks whether the HKCU Run entry currently exists.
+// IsEnabled checks whether the HKCU Run entry currently exists without spawning any subprocess.
 func IsEnabled() bool {
-	err := exec.Command("reg", "query", regKey, "/v", regValue).Run()
-	return err == nil
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	val, _, err := k.GetStringValue(regValue)
+	return err == nil && val != ""
 }

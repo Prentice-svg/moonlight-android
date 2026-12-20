@@ -251,7 +251,7 @@ func (h *HostEngine) routeAddrs() (pubAddr, selfAddr string) {
 func (h *HostEngine) CreateInvite() (pairing.InvitePayload, string, string, error) {
 	pubAddr, selfAddr := h.routeAddrs()
 	payload, uri, err := h.store.CreateInvite(
-		h.cfg.HostName,
+		h.HostName(),
 		pubAddr,
 		selfAddr,
 		h.cfg.SelfHostedDERPMapURL,
@@ -262,6 +262,20 @@ func (h *HostEngine) CreateInvite() (pairing.InvitePayload, string, string, erro
 	}
 	qrDataURL, err := pairing.QRCodeDataURL(uri)
 	return payload, uri, qrDataURL, err
+}
+
+// HostName returns the current host display name.
+func (h *HostEngine) HostName() string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.cfg.HostName
+}
+
+// SetHostName updates the host display name live so the next hub heartbeat reflects it immediately.
+func (h *HostEngine) SetHostName(name string) {
+	h.mu.Lock()
+	h.cfg.HostName = name
+	h.mu.Unlock()
 }
 
 // ListDevices returns all bound devices.

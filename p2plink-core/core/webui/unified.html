@@ -3,510 +3,943 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>P2P Remote Link — 一键多主机远程桌面</title>
+<title>P2P Link — 多设备远程桌面</title>
 <style>
   :root {
-    --bg: #080d1a;
-    --panel: #121b30;
-    --panel2: #182542;
-    --border: #25365e;
-    --text: #e8eefc;
-    --muted: #8ea1c8;
-    --accent: #4f8cff;
-    --green: #22c55e;
+    --bg: #0b0f1a;
+    --sidebar: #101625;
+    --surface: #151d30;
+    --surface-2: #1b253d;
+    --surface-hover: #212e4b;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(96, 165, 250, 0.45);
+    --text: #f1f5f9;
+    --text-2: #94a3b8;
+    --text-3: #64748b;
+    --primary: #3b82f6;
+    --primary-2: #2563eb;
+    --cyan: #06b6d4;
+    --green: #10b981;
     --amber: #f59e0b;
     --red: #ef4444;
+    --radius: 16px;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
   body {
-    margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: radial-gradient(circle at top right, #162447 0%, var(--bg) 58%);
+    background: var(--bg);
     color: var(--text);
-    min-height: 100vh;
-    padding: 22px 16px;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 960px; margin: 0 auto; }
-  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
-  h1 { margin:0; font-size:22px; }
-  h2 { margin:0 0 12px 0; font-size:16px; color:#c8d8fb; }
-  .muted { color:var(--muted); font-size:13px; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px; }
-  .hero { background:linear-gradient(135deg, rgba(79,140,255,.16), rgba(34,197,94,.08)); border:1.5px solid rgba(79,140,255,.5); }
-  .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px; }
-  .grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
-  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  button, a.btn {
-    cursor:pointer; border-radius:10px; font-weight:600; font-size:13px;
-    padding:9px 15px; border:none; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;
+
+  /* App Shell */
+  .shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 236px; flex-shrink: 0;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    padding: 20px 14px;
+    display: flex; flex-direction: column; gap: 6px;
   }
-  .btn-primary { background:var(--accent); color:#fff; }
-  .btn-ghost { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
-  .btn-danger { background:rgba(239,68,68,.15); color:#fca5a5; border:1px solid rgba(239,68,68,.4); padding:6px 10px; font-size:12px; }
-  .btn-ok { background:rgba(34,197,94,.16); color:#86efac; border:1px solid rgba(34,197,94,.45); }
-  input {
-    flex:1; min-width:200px; padding:10px 12px; border-radius:10px;
-    border:1px solid var(--border); background:#0a1122; color:var(--text); font-size:14px;
+  .brand {
+    display: flex; align-items: center; gap: 11px;
+    padding: 6px 10px 18px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
   }
-  .choice-card {
-    background:var(--panel2); border:1.5px solid var(--border); border-radius:16px;
-    padding:22px; cursor:pointer; transition:all .15s; text-align:left; color:var(--text);
+  .brand-logo {
+    width: 36px; height: 36px; border-radius: 11px;
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 18px rgba(59, 130, 246, 0.38);
   }
-  .choice-card:hover { border-color:var(--accent); transform:translateY(-2px); }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--muted); margin-right:6px; }
-  .dot.ok { background:var(--green); box-shadow:0 0 8px var(--green); }
-  .dot.warn { background:var(--amber); }
-  .dot.err { background:var(--red); }
-  .route-pill {
-    text-align:left; background:#0d162c; border:1.5px solid var(--border);
-    border-radius:11px; padding:10px 12px; color:var(--text); cursor:pointer;
+  .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand-sub { font-size: 11px; color: var(--text-2); margin-top: 1px; }
+
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 12px; border-radius: 12px; border: none;
+    background: transparent; color: var(--text-2); cursor: pointer;
+    font-size: 14px; font-weight: 600; transition: all 0.16s ease;
+    width: 100%; text-align: left;
   }
-  .route-pill.active { border-color:var(--accent); background:rgba(79,140,255,.16); }
-  .route-pill:disabled { opacity:.45; cursor:not-allowed; }
-  .ip-badge {
-    font-family:ui-monospace, Consolas, monospace; font-size:15px; font-weight:700;
-    background:rgba(79,140,255,.18); color:#93c5fd; padding:4px 10px; border-radius:8px;
+  .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .nav-item.active {
+    background: linear-gradient(90deg, rgba(59,130,246,0.2), rgba(6,182,212,0.08));
+    color: #fff; box-shadow: inset 0 0 0 1px rgba(96,165,250,0.32);
   }
-  .short-code {
-    font-size:40px; font-weight:800; letter-spacing:5px;
-    font-family:ui-monospace, Consolas, monospace; color:#93c5fd; margin:4px 0;
+  .nav-left { display: flex; align-items: center; gap: 10px; }
+  .nav-badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(148,163,184,0.14); color: var(--text-2);
   }
-  .qr-img { width:168px; height:168px; border-radius:12px; background:#fff; padding:8px; }
-  .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-  .tab { padding:6px 12px; border-radius:8px; background:#0d152a; border:1px solid var(--border); color:var(--muted); }
-  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .warn-box { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.45); color:#fde68a; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--border); }
-  th { color:var(--muted); font-weight:500; }
+  .nav-badge.live { background: rgba(16,185,129,0.18); color: #34d399; }
+
+  .sidebar-footer {
+    margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.025);
+    font-size: 13px; color: var(--text-2);
+  }
+  .switch {
+    position: relative; width: 40px; height: 22px; border-radius: 999px;
+    background: #334155; cursor: pointer; transition: 0.2s; border: none; padding: 0;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    transition: 0.2s;
+  }
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 21px; }
+
+  /* Main Workspace */
+  .main {
+    flex: 1; padding: 24px 28px; overflow-y: auto;
+    background: radial-gradient(circle at 85% 0%, rgba(59,130,246,0.12), transparent 45%);
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 22px;
+  }
+  .page-title { font-size: 22px; font-weight: 700; margin: 0; }
+  .page-desc { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+
+  .search-wrap {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .search-input {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); border-radius: 11px; padding: 9px 13px;
+    font-size: 13px; width: 210px; outline: none;
+  }
+  .search-input:focus { border-color: var(--primary); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 15px; border-radius: 11px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; transition: all 0.15s; text-decoration: none;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-2));
+    color: #fff; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
+  }
+  .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--surface-hover); }
+  .btn-icon {
+    width: 32px; height: 32px; padding: 0; border-radius: 9px;
+    background: rgba(255,255,255,0.04); color: var(--text-2);
+    border: 1px solid var(--border);
+  }
+  .btn-icon:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .btn-danger-soft {
+    background: rgba(239,68,68,0.12); color: #fca5a5;
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .btn-danger-soft:hover { background: rgba(239,68,68,0.22); }
+
+  /* Device Grid (UU Remote / ToDesk Cards) */
+  .device-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 16px;
+  }
+  .device-card {
+    background: linear-gradient(180deg, var(--surface) 0%, #12192a 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 14px;
+    transition: border-color 0.18s, transform 0.18s;
+  }
+  .device-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .dev-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .os-avatar {
+    width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(6,182,212,0.15));
+    border: 1px solid rgba(96,165,250,0.25);
+    display: grid; place-items: center; color: #60a5fa;
+  }
+  .os-avatar.mac {
+    background: linear-gradient(135deg, rgba(168,85,247,0.22), rgba(59,130,246,0.14));
+    border-color: rgba(192,132,252,0.3); color: #d8b4fe;
+  }
+  .dev-title-row { display: flex; align-items: center; gap: 6px; }
+  .dev-name {
+    font-size: 16px; font-weight: 700; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 175px;
+  }
+  .dev-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+
+  .status-strip {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 9px 12px; border-radius: 11px;
+    background: rgba(11, 15, 26, 0.65); border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); display: inline-block; }
+  .dot.p2p { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.relay { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .dot.warn { background: var(--amber); }
+  .dot.err { background: var(--red); }
+
+  .addr-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 12px; border-radius: 11px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px dashed rgba(96, 165, 250, 0.35);
+  }
+  .addr-code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 15px; font-weight: 700; color: #93c5fd;
+  }
+
+  /* Segmented Route Bar */
+  .seg-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    background: rgba(11, 15, 26, 0.7); padding: 4px; border-radius: 11px;
+    border: 1px solid var(--border);
+  }
+  .seg-btn {
+    padding: 7px 4px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-2);
+    font-size: 11.5px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .seg-btn:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.05); }
+  .seg-btn.active { background: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(59,130,246,0.35); }
+  .seg-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+
+  .card-foot { display: flex; align-items: center; gap: 8px; }
+  .card-foot .btn-primary { flex: 1; }
+
+  /* Host / ToDesk Code Hero */
+  .host-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .code-display {
+    font-size: 42px; font-weight: 800; letter-spacing: 6px;
+    font-family: ui-monospace, Consolas, monospace;
+    background: linear-gradient(90deg, #93c5fd, #67e8f9);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin: 10px 0 6px 0;
+  }
+  .progress-track {
+    height: 4px; border-radius: 999px; background: rgba(148,163,184,0.16);
+    overflow: hidden; margin-bottom: 14px;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981);
+    transition: width 1s linear;
+  }
+  .qr-frame {
+    width: 160px; height: 160px; border-radius: 14px; background: #fff;
+    padding: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+  }
+
+  /* Empty State */
+  .empty-state {
+    background: var(--surface); border: 1px dashed var(--border-strong);
+    border-radius: 20px; padding: 48px 24px; text-align: center;
+  }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-3); font-weight: 600; font-size: 12px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 7, 15, 0.72);
+    backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center;
+    padding: 16px; z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 520px; background: var(--surface);
+    border: 1px solid var(--border-strong); border-radius: 20px;
+    padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-title { font-size: 17px; font-weight: 700; margin: 0; }
+  .field-input {
+    width: 100%; padding: 11px 13px; border-radius: 11px;
+    border: 1px solid var(--border); background: #0c1220; color: var(--text);
+    font-size: 14px; outline: none;
+  }
+  .field-input:focus { border-color: var(--primary); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; background: #0c1220; padding: 4px; border-radius: 11px; }
+  .tab {
+    flex: 1; padding: 8px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .tab.active { background: var(--primary); color: #fff; }
+  .discover-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 240px; overflow-y: auto; }
+  .discover-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 12px; background: #0c1220; border: 1px solid var(--border);
+  }
+
+  /* Toast */
+  .toast-stack {
+    position: fixed; bottom: 20px; right: 20px; z-index: 200;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toast {
+    background: #1e293b; color: #f8fafc; padding: 11px 16px; border-radius: 12px;
+    border: 1px solid rgba(96,165,250,0.35); box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    font-size: 13px; font-weight: 500; animation: fadeIn 0.18s ease;
+  }
+  .toast.ok { border-color: rgba(16,185,129,0.5); }
+  .toast.err { border-color: rgba(239,68,68,0.5); color: #fecaca; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform:none; } }
+
+  /* Responsive Mobile (Android WebView) */
+  @media (max-width: 780px) {
+    .shell { flex-direction: column; }
+    .sidebar {
+      width: 100%; border-right: none; border-bottom: 1px solid var(--border);
+      padding: 12px 14px; flex-direction: row; align-items: center; flex-wrap: wrap;
+    }
+    .brand { border-bottom: none; padding: 0; margin: 0 auto 0 0; }
+    .sidebar-nav { display: flex; gap: 6px; }
+    .nav-item { width: auto; padding: 8px 12px; font-size: 13px; }
+    .sidebar-footer { display: none; }
+    .main { padding: 16px 14px; }
+    .host-grid { grid-template-columns: 1fr; }
+    .device-grid { grid-template-columns: 1fr; }
+    .search-input { width: 100%; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>P2P Remote Link <span id="roleTag" class="muted" style="font-size:14px;"></span></h1>
-      <div class="muted">无账号 · 多主机并行映射 · P2P 优先直连 + 成都 200M 自建中继</div>
+<div class="shell">
+  <!-- Left Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">P2P Link</div>
+        <div id="platSub" class="brand-sub">多设备远程桌面</div>
+      </div>
     </div>
-    <div class="row">
-      <button id="autostartBtn" class="btn-ghost" onclick="toggleAutostart()">开机自启：检测中</button>
-      <a class="btn btn-ghost" href="https://derp.prentice.top/hub" target="_blank">打开云端门户</a>
-      <button id="switchRoleBtn" class="btn-ghost" style="display:none;" onclick="showWizard()">切换角色</button>
-    </div>
-  </header>
 
-  <!-- Step 0: Friendly Role Picker Wizard -->
-  <div id="wizardView" style="display:none;">
-    <div class="card hero">
-      <h2>欢迎使用！请先选择这台电脑的用途（随时可改）</h2>
-      <div class="grid2" style="margin-top:14px;">
-        <button class="choice-card" onclick="chooseClientRole()">
-          <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🎮 我要远控家里电脑（控制端）</div>
-          <div class="muted" style="line-height:1.6;">
-            适合外网办公电脑、笔记本、MacBook。<br/>
-            可同时连接 <strong>3700X (Windows)</strong> 与 <strong>Mac mini M4</strong>，自动分配 <code>127.0.0.1</code> / <code>127.0.0.2</code> 给原版 Moonlight 使用。
-          </div>
-        </button>
-        <div class="choice-card" style="cursor:default;">
-          <div style="font-size:18px;font-weight:700;margin-bottom:8px;">🖥️ 把这台电脑设为被控主机</div>
-          <div class="muted" style="line-height:1.6;margin-bottom:12px;">
-            适合家里的 Windows 游戏机（3700X）或 Mac mini M4。<br/>
-            只需填一个好记的名字 + 你的门户主密码，自动上线并同步 6 位短码：
-          </div>
-          <div class="row" style="margin-bottom:8px;">
-            <input id="wizHostName" type="text" placeholder="主机名称（如 3700X 或 Mac-mini-M4）" />
-          </div>
-          <div class="row">
-            <input id="wizHostPwd" type="password" placeholder="输入私有门户主密码" />
-            <button class="btn-primary" onclick="setupAsHost()">一键上线主机</button>
-          </div>
-          <div id="wizHostMsg" class="muted" style="margin-top:8px;"></div>
+    <div class="sidebar-nav" style="display:flex;flex-direction:inherit;gap:6px;flex:1;">
+      <button id="nav-devices" class="nav-item active" onclick="setView('devices')">
+        <span class="nav-left">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          我的设备
+        </span>
+        <span id="navDevCount" class="nav-badge">0</span>
+      </button>
+
+      <button id="nav-host" class="nav-item" onclick="setView('host')" style="display:none;">
+        <span class="nav-left">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          允许本机被控
+        </span>
+        <span id="navHostBadge" class="nav-badge">关闭</span>
+      </button>
+    </div>
+
+    <div id="sidebarFooter" class="sidebar-footer">
+      <div class="toggle-row">
+        <span>开机自动启动</span>
+        <button id="autostartSwitch" class="switch" onclick="toggleAutostart()" title="开机自启"></button>
+      </div>
+      <a class="btn btn-secondary" href="https://derp.prentice.top/hub" target="_blank" style="width:100%;">
+        打开云端门户
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <!-- VIEW 1: My Remote Devices -->
+    <section id="view-devices">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">我的设备</h1>
+          <div class="page-desc">每台设备自动分配独立本地地址，Moonlight 可同时并排显示并自由切换线路</div>
+        </div>
+        <div class="search-wrap">
+          <input id="searchBox" class="search-input" type="text" placeholder="搜索设备名称 / IP..." oninput="renderDeviceGrid()" />
+          <button class="btn btn-primary" onclick="openAddModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            添加设备
+          </button>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Multi-Host Client View -->
-  <div id="clientView" style="display:none;">
-    <!-- Add / Bind Hosts Card -->
-    <div class="card hero">
-      <h2>一键添加 / 绑定我的主机（可同时绑定 3700X 与 Mac mini M4）</h2>
-      <div class="tabs">
-        <button class="tab active" id="ctab-pwd" onclick="setClientTab('pwd')">主密码发现全部主机（最简单）</button>
-        <button class="tab" id="ctab-code" onclick="setClientTab('code')">输入 6 位短码绑定</button>
-        <button class="tab" id="ctab-uri" onclick="setClientTab('uri')">离线长邀请码</button>
+      <div id="deviceGrid" class="device-grid"></div>
+      <div id="emptyState" class="empty-state" style="display:none;">
+        <div style="font-size:18px;font-weight:700;margin-bottom:8px;">还没有添加任何远程设备</div>
+        <div style="color:var(--text-2);font-size:13px;margin-bottom:18px;">点击下方按钮，输入主密码或 6 位配对码即可把 3700X、Mac mini M4 等设备全部加入列表</div>
+        <button class="btn btn-primary" onclick="openAddModal()">+ 添加第一台设备</button>
       </div>
+    </section>
 
-      <div id="cpane-pwd">
-        <div class="row">
-          <input id="cPwdInput" type="password" placeholder="输入私有门户主密码，自动列出全部在线主机" />
-          <button class="btn-primary" onclick="discoverHubHosts()">搜索我的主机</button>
+    <!-- VIEW 2: Allow This Computer to Be Controlled (Desktop Only) -->
+    <section id="view-host" style="display:none;">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">允许本机被控</h1>
+          <div class="page-desc">开启后不影响本机同时远控其他设备，手机/电脑随时可连入本机桌面</div>
         </div>
-        <div id="discoveredHosts" class="grid2" style="margin-top:12px;"></div>
+        <div class="toggle-row" style="gap:14px;background:var(--surface);border:1px solid var(--border);padding:10px 14px;">
+          <span style="color:var(--text);font-weight:600;">开启本机远程被控</span>
+          <button id="hostMasterSwitch" class="switch" onclick="toggleHostMaster()"></button>
+        </div>
       </div>
 
-      <div id="cpane-code" class="row" style="display:none;">
-        <input id="cCodeInput" type="text" placeholder="输入 6 位短码（如 839-421）" maxlength="10" />
-        <button class="btn-primary" onclick="pairCode()">绑定主机</button>
+      <!-- Health Banner -->
+      <div id="sunshineBanner" class="panel-card" style="padding:14px 18px;"></div>
+
+      <!-- Setup Card when OFF -->
+      <div id="hostSetupCard" class="panel-card" style="display:none;max-width:560px;">
+        <h2 style="margin:0 0 8px 0;font-size:16px;">为本机命名并上线到私有门户</h2>
+        <div style="color:var(--text-2);font-size:13px;margin-bottom:16px;line-height:1.6;">
+          起一个好辨认的名字（例如「客厅 3700X」「书房 Mac mini M4」「办公室电脑」），输入一次私有门户主密码即可上线。
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <input id="setupHostName" class="field-input" type="text" placeholder="本机设备名称" />
+          <input id="setupHostPwd" class="field-input" type="password" placeholder="输入私有门户主密码" />
+          <div><button class="btn btn-primary" onclick="enableHostNow()">立即上线本机</button></div>
+        </div>
       </div>
 
-      <div id="cpane-uri" class="row" style="display:none;">
-        <input id="cUriInput" type="text" placeholder="粘贴离线 p2plink://invite/... 邀请码" />
-        <button class="btn-primary" onclick="pairURI()">绑定主机</button>
-      </div>
-      <div id="cPairMsg" class="muted" style="margin-top:8px;"></div>
-    </div>
+      <!-- Active Host Panel (ToDesk Style) -->
+      <div id="hostActivePanel" style="display:none;">
+        <div class="host-grid">
+          <div class="panel-card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div>
+                <div style="font-size:12px;color:var(--text-3);">本机设备名称</div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:3px;">
+                  <strong id="selfHostNameText" style="font-size:19px;">-</strong>
+                  <button class="btn-icon" onclick="openRenameSelfModal()" title="修改本机名称">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn-secondary" onclick="rotateHostCode()">换新码</button>
+            </div>
 
-    <!-- Bound Hosts Cards -->
-    <div id="boundHostsList"></div>
-  </div>
+            <div style="font-size:12px;color:var(--text-3);margin-top:12px;">6 位临时配对码（单次有效，到期自动轮换）</div>
+            <div id="selfShortCode" class="code-display">--- ---</div>
+            <div class="progress-track"><div id="codeProgress" class="progress-fill" style="width:100%;"></div></div>
+            <div id="selfCodeMeta" style="font-size:12px;color:var(--text-2);margin-bottom:14px;">已同步至云端门户</div>
 
-  <!-- Host View -->
-  <div id="hostView" style="display:none;">
-    <div id="sunshineCheckBox" class="card" style="display:none;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="copyStr(lastHostCode,'已复制 6 位配对码')">复制配对码</button>
+              <button class="btn btn-secondary" onclick="copyStr(lastHostURI,'已复制离线长邀请码')">复制离线邀请码</button>
+            </div>
+          </div>
 
-    <div class="card hero">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-        <h2 style="margin:0;">本机已上线 · 实时 6 位配对短码（自动轮换并同步门户）</h2>
-        <button class="btn-ghost" onclick="rotateHostCode()">立即换新码</button>
-      </div>
-      <div class="row" style="gap:20px;align-items:center;">
-        <img id="hQrImg" class="qr-img" style="display:none;" alt="QR" />
-        <div style="flex:1;min-width:240px;">
-          <div id="hShortCode" class="short-code">--- ---</div>
-          <div id="hCodeMeta" class="muted" style="margin-bottom:10px;">正在自动生成...</div>
-          <div class="row">
-            <button class="btn-primary" onclick="copyText(lastHostCode,'已复制 6 位短码')">复制 6 位短码</button>
-            <button class="btn-ghost" onclick="copyText(lastHostURI,'已复制离线长邀请码')">复制离线邀请码</button>
+          <div class="panel-card" style="margin-bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+            <img id="selfQrImg" class="qr-frame" style="display:none;" alt="QR" />
+            <div style="font-size:13px;color:var(--text-2);margin-top:12px;">手机或新电脑扫码 / 输短码即可绑定本机</div>
+            <div id="selfRoutesPills" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px;"></div>
           </div>
         </div>
+
+        <div class="panel-card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:12px;">已授权控制本机的设备</div>
+          <table>
+            <thead><tr><th>设备名称</th><th>安全公钥</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="selfDevTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal: Add Device -->
+<div id="addModal" class="modal-backdrop" onclick="if(event.target===this) closeAddModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 class="modal-title">添加远程设备</h3>
+      <button class="btn-icon" onclick="closeAddModal()">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="mt-pwd" onclick="setModalTab('pwd')">主密码发现全部设备</button>
+      <button class="tab" id="mt-code" onclick="setModalTab('code')">6 位配对码</button>
+      <button class="tab" id="mt-uri" onclick="setModalTab('uri')">离线邀请码</button>
+    </div>
+
+    <div id="mp-pwd">
+      <div style="display:flex;gap:8px;">
+        <input id="mPwdInput" class="field-input" type="password" placeholder="输入私有门户主密码" />
+        <button class="btn btn-primary" onclick="discoverHosts()">搜索</button>
+      </div>
+      <div id="discoverList" class="discover-list"></div>
+    </div>
+
+    <div id="mp-code" style="display:none;">
+      <div style="display:flex;gap:8px;">
+        <input id="mCodeInput" class="field-input" type="text" placeholder="输入 6 位短码（如 857-289）" maxlength="10" />
+        <button class="btn btn-primary" onclick="pairByCode()">绑定</button>
       </div>
     </div>
 
-    <div class="card">
-      <h2>本机三档监听线路状态</h2>
-      <div id="hRoutes" class="grid3"></div>
-    </div>
-
-    <div class="card">
-      <h2>已授权控制端设备</h2>
-      <table>
-        <thead><tr><th>设备名</th><th>公钥摘要</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody id="hDevBody"></tbody>
-      </table>
+    <div id="mp-uri" style="display:none;">
+      <div style="display:flex;gap:8px;">
+        <input id="mUriInput" class="field-input" type="text" placeholder="粘贴 p2plink://invite/..." />
+        <button class="btn btn-primary" onclick="pairByURI()">绑定</button>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- Modal: Rename Device / Self Host -->
+<div id="renameModal" class="modal-backdrop" onclick="if(event.target===this) closeRenameModal()">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <h3 id="renameModalTitle" class="modal-title">修改设备名称</h3>
+      <button class="btn-icon" onclick="closeRenameModal()">✕</button>
+    </div>
+    <input id="renameInput" class="field-input" type="text" placeholder="例如：客厅 3700X、书房 Mac mini M4" maxlength="40" />
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <button class="btn btn-secondary" onclick="closeRenameModal()">取消</button>
+      <button class="btn btn-primary" onclick="submitRename()">保存名称</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toast-stack"></div>
+
 <script>
-const PATH_LABELS = {
-  'p2p-direct': 'P2P 直连',
-  'derp-relay': 'DERP 中继',
-  'selfhosted-relay': '自建服务器直转',
-  'connecting': '连接中...',
-  'idle': '空闲待命',
-  'error': '异常'
+const ROUTE_SHORT = {
+  'tailcat-selfhosted': '成都 P2P',
+  'tailcat-public': '公共 P2P',
+  'relay-direct': 'frp 中转'
 };
 
-let appRole = '';
-let autostartOn = false;
+let latestState = null;
+let currentView = 'devices';
 let cachedPwd = '';
 let lastHostCode = '';
 let lastHostURI = '';
+let renameTarget = { type: '', hostID: '' };
 
-function setClientTab(t) {
-  for (const k of ['pwd','code','uri']) {
-    document.getElementById('ctab-'+k).classList.toggle('active', k===t);
-    document.getElementById('cpane-'+k).style.display = k===t ? (k==='pwd'?'block':'flex') : 'none';
+function toast(msg, kind='ok') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+async function copyStr(text, tip) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(tip + '：' + text);
+  } catch {
+    toast('复制失败，请手动选中复制', 'err');
   }
 }
 
-async function copyText(txt, tip) {
-  if (!txt) return;
-  await navigator.clipboard.writeText(txt);
-  alert(tip + '：' + txt);
+function setView(v) {
+  currentView = v;
+  document.getElementById('nav-devices').classList.toggle('active', v === 'devices');
+  document.getElementById('nav-host').classList.toggle('active', v === 'host');
+  document.getElementById('view-devices').style.display = v === 'devices' ? 'block' : 'none';
+  document.getElementById('view-host').style.display = v === 'host' ? 'block' : 'none';
 }
 
-function showWizard() {
-  document.getElementById('wizardView').style.display = 'block';
-  document.getElementById('clientView').style.display = 'none';
-  document.getElementById('hostView').style.display = 'none';
+function osIconSVG(osStr, name) {
+  const s = ((osStr || '') + ' ' + (name || '')).toLowerCase();
+  if (s.includes('darwin') || s.includes('mac')) {
+    return { cls: 'mac', svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3z"/></svg>' };
+  }
+  return { cls: 'win', svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.55 10.35 4.5v7.1H3V5.55zm8.25-1.18L21 3v8.6h-9.75V4.37zM3 12.4h7.35v7.1L3 18.45V12.4zm8.25 0H21V21l-9.75-1.37V12.4z"/></svg>' };
 }
 
-async function chooseClientRole() {
-  await fetch('/api/app/set-role', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ role: 'client' })
-  });
+function openAddModal() {
+  document.getElementById('addModal').classList.add('open');
+  document.getElementById('mPwdInput').focus();
+}
+function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+
+function setModalTab(t) {
+  for (const k of ['pwd','code','uri']) {
+    document.getElementById('mt-'+k).classList.toggle('active', k===t);
+    document.getElementById('mp-'+k).style.display = k===t ? 'block' : 'none';
+  }
+}
+
+function openRenameDeviceModal(hostID, currentName) {
+  renameTarget = { type: 'client', hostID };
+  document.getElementById('renameModalTitle').textContent = '重命名远程设备';
+  document.getElementById('renameInput').value = currentName || '';
+  document.getElementById('renameModal').classList.add('open');
+  document.getElementById('renameInput').focus();
+}
+
+function openRenameSelfModal() {
+  renameTarget = { type: 'self', hostID: '' };
+  document.getElementById('renameModalTitle').textContent = '修改本机被控名称';
+  document.getElementById('renameInput').value = (latestState && latestState.host_name) || '';
+  document.getElementById('renameModal').classList.add('open');
+  document.getElementById('renameInput').focus();
+}
+
+function closeRenameModal() { document.getElementById('renameModal').classList.remove('open'); }
+
+async function submitRename() {
+  const val = document.getElementById('renameInput').value.trim();
+  if (!val) { toast('名称不能为空', 'err'); return; }
+  if (renameTarget.type === 'client') {
+    const res = await fetch('/api/client/rename', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ host_id: renameTarget.hostID, alias: val })
+    });
+    if (!res.ok) { toast('改名失败', 'err'); return; }
+    toast('已重命名为「' + val + '」');
+  } else {
+    const res = await fetch('/api/app/rename-host', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ host_name: val })
+    });
+    if (!res.ok) { toast('修改本机名失败', 'err'); return; }
+    toast('本机名称已更新为「' + val + '」，正在同步门户');
+  }
+  closeRenameModal();
   refresh();
 }
 
-async function setupAsHost() {
-  const hostName = document.getElementById('wizHostName').value.trim();
-  const password = document.getElementById('wizHostPwd').value;
-  const msg = document.getElementById('wizHostMsg');
-  if (!password) { msg.textContent = '请输入私有门户主密码'; return; }
-  msg.textContent = '正在连接成都门户注册主机并启动 P2P 监听...';
-  const res = await fetch('/api/app/setup-host', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ host_name: hostName, password })
+async function discoverHosts() {
+  const pwd = document.getElementById('mPwdInput').value;
+  if (!pwd) { toast('请先输入私有门户主密码', 'err'); return; }
+  cachedPwd = pwd;
+  const res = await fetch('/api/client/discover', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ password: pwd })
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    msg.textContent = '启动失败：' + (d.error || res.statusText);
+  if (!res.ok) { toast(d.error || '查询失败', 'err'); return; }
+  const hosts = d.hosts || [];
+  const selfName = d.self_host_name || '';
+  const listEl = document.getElementById('discoverList');
+  if (!hosts.length) {
+    listEl.innerHTML = '<div style="color:var(--text-2);font-size:13px;padding:12px;">门户暂无在线设备</div>';
     return;
   }
-  msg.textContent = '上线成功！';
+  listEl.innerHTML = hosts.map(h => {
+    const isSelf = selfName && (h.host_id === selfName || h.host_name === selfName);
+    const ico = osIconSVG(h.host_os, h.host_name);
+    return `
+      <div class="discover-row">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="os-avatar ${ico.cls}" style="width:36px;height:36px;border-radius:10px;">${ico.svg}</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">${h.host_name}</div>
+            <div style="font-size:12px;color:var(--text-2);">
+              <span class="dot ${h.online?'p2p':'err'}"></span>
+              ${isSelf ? '当前本机（无需自连）' : (h.online ? '在线' : '离线')}
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="padding:7px 12px;" ${(!h.online || isSelf)?'disabled':''} onclick="bindHost('${h.host_id}')">
+          ${isSelf ? '本机' : '添加'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+async function bindHost(hostID) {
+  toast('正在加密配对 ' + hostID + '...');
+  const res = await fetch('/api/client/pair-password', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ password: cachedPwd || document.getElementById('mPwdInput').value, host_id: hostID })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(d.error || '添加失败', 'err'); return; }
+  toast(`已添加 ${d.host_name}（地址 ${d.local_bind_ip}）`);
+  closeAddModal();
+  refresh();
+}
+
+async function pairByCode() {
+  const code = document.getElementById('mCodeInput').value.trim();
+  if (!code) return;
+  toast('正在通过 6 位配对码连接...');
+  const res = await fetch('/api/client/pair-code', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ code })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(d.error || '配对失败', 'err'); return; }
+  toast(`已添加 ${d.host_name}（地址 ${d.local_bind_ip}）`);
+  document.getElementById('mCodeInput').value = '';
+  closeAddModal();
+  refresh();
+}
+
+async function pairByURI() {
+  const invite = document.getElementById('mUriInput').value.trim();
+  if (!invite) return;
+  const res = await fetch('/api/client/pair-uri', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ invite })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(d.error || '配对失败', 'err'); return; }
+  toast(`已添加 ${d.host_name}（地址 ${d.local_bind_ip}）`);
+  document.getElementById('mUriInput').value = '';
+  closeAddModal();
+  refresh();
+}
+
+async function switchRoute(hostID, mode) {
+  const res = await fetch('/api/client/switch', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_id: hostID, mode })
+  });
+  if (!res.ok) { toast('切换线路失败', 'err'); return; }
+  toast('已切换线路为：' + (ROUTE_SHORT[mode] || mode));
+  refresh();
+}
+
+async function removeHost(hostID, name) {
+  if (!confirm(`确认从设备列表移除「${name}」？`)) return;
+  await fetch('/api/client/remove', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_id: hostID })
+  });
+  toast('已移除设备「' + name + '」');
   refresh();
 }
 
 async function toggleAutostart() {
+  const next = !(latestState && latestState.autostart);
   const res = await fetch('/api/app/autostart', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ enable: !autostartOn })
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ enable: next })
   });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) alert('操作失败：' + (d.error || res.statusText));
+  if (!res.ok) { toast('修改开机自启失败', 'err'); return; }
+  toast(next ? '已开启开机自动启动' : '已关闭开机自动启动');
   refresh();
 }
 
-async function discoverHubHosts() {
-  const pwd = document.getElementById('cPwdInput').value;
-  const msg = document.getElementById('cPairMsg');
-  if (!pwd) { msg.textContent = '请先输入主密码'; return; }
-  cachedPwd = pwd;
-  msg.textContent = '正在从私有门户查询你的主机...';
-  const res = await fetch('/api/client/discover', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ password: pwd })
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    msg.textContent = '查询失败：' + (d.error || res.statusText);
-    return;
+async function toggleHostMaster() {
+  if (latestState && latestState.host_enabled) {
+    if (!confirm('关闭后其他设备将暂时无法连接本机（不影响本机控制别人）。确认关闭？')) return;
+    await fetch('/api/app/stop-host', { method: 'POST' });
+    toast('已关闭本机被控');
+    refresh();
+  } else {
+    document.getElementById('setupHostPwd').focus();
+    toast('请在下方输入一次主密码完成上线');
   }
-  const hosts = d.hosts || [];
-  msg.textContent = hosts.length ? `找到 ${hosts.length} 台主机，点击下方「一键绑定」即可同时添加到 Moonlight：` : '门户当前没有在线主机，请先在家里电脑或 Mac mini M4 上启动主机端。';
-  document.getElementById('discoveredHosts').innerHTML = hosts.map(h => `
-    <div class="route-pill" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <div>
-        <div><span class="dot ${h.online ? 'ok':'err'}"></span><strong>${h.host_name}</strong> <span class="muted">${h.host_os || ''}</span></div>
-        <div class="muted">${h.online ? '在线，可立即绑定' : '当前离线'}</div>
-      </div>
-      <button class="btn-primary" ${h.online ? '' : 'disabled'} onclick="bindByHostID('${h.host_id}')">一键绑定</button>
-    </div>
-  `).join('');
 }
 
-async function bindByHostID(hostID) {
-  const msg = document.getElementById('cPairMsg');
-  msg.textContent = `正在通过加密隧道绑定 ${hostID}...`;
-  const res = await fetch('/api/client/pair-password', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ password: cachedPwd || document.getElementById('cPwdInput').value, host_id: hostID })
+async function enableHostNow() {
+  const hostName = document.getElementById('setupHostName').value.trim();
+  const password = document.getElementById('setupHostPwd').value;
+  if (!password) { toast('请输入私有门户主密码', 'err'); return; }
+  toast('正在上线本机并同步 6 位配对码...');
+  const res = await fetch('/api/app/setup-host', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ host_name: hostName, password })
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    msg.textContent = '绑定失败：' + (d.error || res.statusText);
-    return;
-  }
-  msg.textContent = `已成功绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
-  refresh();
-}
-
-async function pairCode() {
-  const code = document.getElementById('cCodeInput').value.trim();
-  const msg = document.getElementById('cPairMsg');
-  if (!code) return;
-  msg.textContent = '正在用 6 位短码绑定...';
-  const res = await fetch('/api/client/pair-code', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ code })
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) { msg.textContent = '绑定失败：' + (d.error || res.statusText); return; }
-  msg.textContent = `已绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
-  document.getElementById('cCodeInput').value = '';
-  refresh();
-}
-
-async function pairURI() {
-  const invite = document.getElementById('cUriInput').value.trim();
-  const msg = document.getElementById('cPairMsg');
-  if (!invite) return;
-  msg.textContent = '正在用离线邀请码绑定...';
-  const res = await fetch('/api/client/pair-uri', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ invite })
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) { msg.textContent = '绑定失败：' + (d.error || res.statusText); return; }
-  msg.textContent = `已绑定 ${d.host_name}！Moonlight 请添加地址 ${d.local_bind_ip}`;
-  document.getElementById('cUriInput').value = '';
-  refresh();
-}
-
-async function switchHostRoute(hostID, mode) {
-  await fetch('/api/client/switch', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ host_id: hostID, mode })
-  });
-  refresh();
-}
-
-async function removeBoundHost(hostID) {
-  if (!confirm(`确定移除主机 ${hostID}？`)) return;
-  await fetch('/api/client/remove', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ host_id: hostID })
-  });
+  if (!res.ok) { toast(d.error || '上线失败', 'err'); return; }
+  document.getElementById('setupHostPwd').value = '';
+  toast('本机已上线，其他设备现在可以发现并控制本机');
   refresh();
 }
 
 async function rotateHostCode() {
   await fetch('/api/host/invite', { method: 'POST' });
+  toast('已生成全新 6 位配对码');
   refresh();
 }
 
-async function revokeHostDev(key) {
-  if (!confirm('确定吊销该设备并立即断开？')) return;
+async function revokeDev(key) {
+  if (!confirm('确认吊销该设备并立即断开？')) return;
   await fetch('/api/host/revoke', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
+    method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ key })
   });
+  toast('已吊销该设备授权');
   refresh();
+}
+
+function renderDeviceGrid() {
+  const hosts = (latestState && latestState.client_hosts) || [];
+  const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
+  const filtered = hosts.filter(h => {
+    const hay = `${h.display_name || ''} ${h.host_name || ''} ${h.local_bind_ip || ''}`.toLowerCase();
+    return !q || hay.includes(q);
+  });
+
+  const grid = document.getElementById('deviceGrid');
+  const empty = document.getElementById('emptyState');
+  if (hosts.length === 0) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.innerHTML = filtered.map(h => {
+    const s = h.snapshot || {};
+    const title = h.display_name || h.host_name;
+    const ico = osIconSVG(h.host_os, h.host_name);
+    const isP2P = s.path_type === 'p2p-direct';
+    const dotCls = !s.connected ? (s.path_type === 'error' ? 'err' : 'warn') : (isP2P ? 'p2p' : 'relay');
+    const pathLabel = !s.connected ? '连接中' : (isP2P ? 'P2P 直连' : (s.path_type === 'selfhosted-relay' ? 'frp 中转' : '成都 DERP 中继'));
+    const lat = s.latency_ms > 0 ? `${s.latency_ms.toFixed(0)} ms` : '--';
+    const rxMB = ((s.rx_bytes || 0) / 1048576).toFixed(1);
+    const segBtns = (s.routes || []).map(r => `
+      <button class="seg-btn ${s.active_mode === r.mode ? 'active' : ''}" ${r.ready ? '' : 'disabled'}
+        onclick="switchRoute('${h.host_id}','${r.mode}')">${ROUTE_SHORT[r.mode] || r.label}</button>
+    `).join('');
+
+    return `
+      <div class="device-card">
+        <div class="card-head">
+          <div class="dev-identity">
+            <div class="os-avatar ${ico.cls}">${ico.svg}</div>
+            <div style="min-width:0;">
+              <div class="dev-title-row">
+                <div class="dev-name" title="${title}">${title}</div>
+                <button class="btn-icon" style="width:24px;height:24px;border:none;" onclick="openRenameDeviceModal('${h.host_id}','${title.replace(/'/g,"\\'")}')" title="自定义命名">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+              </div>
+              <div class="dev-sub">${h.alias ? ('原主机名: ' + h.host_name) : (h.host_os || '远程桌面主机')}</div>
+            </div>
+          </div>
+          <button class="btn-icon" onclick="removeHost('${h.host_id}','${title.replace(/'/g,"\\'")}')" title="移除设备">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+
+        <div class="status-strip">
+          <span class="status-pill"><span class="dot ${dotCls}"></span>${pathLabel} · ${lat}</span>
+          <span style="color:var(--text-2);">${(s.rx_mbps || 0).toFixed(1)} Mbps · ${rxMB} MB</span>
+        </div>
+
+        <div class="addr-bar">
+          <div>
+            <div style="font-size:11px;color:var(--text-3);">Moonlight 连接地址</div>
+            <div class="addr-code">${h.local_bind_ip}</div>
+          </div>
+          <button class="btn btn-primary" style="padding:7px 12px;" onclick="copyStr('${h.local_bind_ip}','已复制 Moonlight 地址')">复制地址</button>
+        </div>
+
+        <div class="seg-bar">${segBtns}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHostView(st) {
+  const on = !!st.host_enabled;
+  document.getElementById('hostMasterSwitch').classList.toggle('on', on);
+  document.getElementById('hostSetupCard').style.display = on ? 'none' : 'block';
+  document.getElementById('hostActivePanel').style.display = on ? 'block' : 'none';
+
+  const banner = document.getElementById('sunshineBanner');
+  if (st.sunshine_ready) {
+    banner.innerHTML = `<div style="display:flex;align-items:center;gap:10px;"><span class="dot p2p"></span><strong>本地串流服务端（Apollo / Sunshine）运行正常</strong><span style="color:var(--text-2);font-size:13px;">· 47989 端口就绪</span></div>`;
+  } else {
+    banner.innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span class="dot warn"></span><strong>未检测到本机 Apollo / Sunshine</strong><span style="color:var(--text-2);font-size:13px;">若需被控，Windows 建议装 <a href="https://github.com/ClassicOldSong/Apollo/releases/latest" target="_blank" style="color:#60a5fa;">Apollo</a>，macOS 装 <a href="https://github.com/LizardByte/Sunshine/releases/latest" target="_blank" style="color:#60a5fa;">Sunshine</a> + <a href="https://github.com/waydabber/BetterDisplay/releases/latest" target="_blank" style="color:#60a5fa;">BetterDisplay</a></span></div>`;
+  }
+
+  if (!document.getElementById('setupHostName').value && st.default_hostname) {
+    document.getElementById('setupHostName').value = st.default_hostname;
+  }
+  if (!on) return;
+
+  document.getElementById('selfHostNameText').textContent = st.host_name || st.default_hostname;
+  const inv = st.host_invite;
+  if (inv && inv.short_code) {
+    lastHostCode = inv.short_code;
+    lastHostURI = inv.uri || '';
+    document.getElementById('selfShortCode').textContent = lastHostCode.slice(0,3) + ' ' + lastHostCode.slice(3);
+    const secLeft = Math.max(0, Math.floor((new Date(inv.expires_at) - Date.now()) / 1000));
+    const pct = Math.min(100, Math.max(0, (secLeft / 300) * 100));
+    document.getElementById('codeProgress').style.width = pct + '%';
+    document.getElementById('selfCodeMeta').textContent = `有效期剩余 ${Math.floor(secLeft/60)} 分 ${secLeft%60} 秒 · 自动同步门户`;
+    if (inv.qr_data_url) {
+      const img = document.getElementById('selfQrImg');
+      img.src = inv.qr_data_url;
+      img.style.display = 'block';
+    }
+  }
+
+  const routes = (st.host_snapshot && st.host_snapshot.routes) || [];
+  document.getElementById('selfRoutesPills').innerHTML = routes.filter(r => r.enabled).map(r => `
+    <span class="nav-badge ${r.ready ? 'live' : ''}">${ROUTE_SHORT[r.mode] || r.label} ${r.ready ? '✓' : '…'}</span>
+  `).join('');
+
+  const devs = st.host_devices || [];
+  document.getElementById('selfDevTable').innerHTML = devs.length ? devs.map(d => `
+    <tr>
+      <td><strong>${d.name}</strong></td>
+      <td style="font-family:monospace;color:var(--text-2);">${d.key.slice(0,18)}…</td>
+      <td><span class="nav-badge ${d.revoked?'':'live'}">${d.revoked?'已吊销':'已授权'}</span></td>
+      <td>${d.revoked ? '-' : `<button class="btn btn-danger-soft" style="padding:5px 10px;font-size:12px;" onclick="revokeDev('${d.key}')">吊销</button>`}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="4" style="color:var(--text-3);">暂无已授权控制端设备</td></tr>';
 }
 
 async function refresh() {
   try {
     const res = await fetch('/api/app/state');
     const st = await res.json();
-    appRole = st.role;
-    autostartOn = !!st.autostart;
-    const asBtn = document.getElementById('autostartBtn');
-    asBtn.textContent = autostartOn ? '开机自启：已开启' : '开启开机自启';
-    asBtn.className = autostartOn ? 'btn-ok' : 'btn-ghost';
+    latestState = st;
 
-    if (!document.getElementById('wizHostName').value && st.default_hostname) {
-      document.getElementById('wizHostName').value = st.default_hostname;
-    }
+    const allowHost = !!st.allow_host_mode;
+    document.getElementById('platSub').textContent = allowHost ? `双向桌面版 · ${st.platform}` : '手机多设备控制端';
+    document.getElementById('nav-host').style.display = allowHost ? 'flex' : 'none';
+    document.getElementById('sidebarFooter').style.display = allowHost ? 'flex' : 'none';
+    document.getElementById('autostartSwitch').classList.toggle('on', !!st.autostart);
 
-    document.getElementById('switchRoleBtn').style.display = appRole ? 'inline-flex' : 'none';
-    document.getElementById('roleTag').textContent = appRole === 'host' ? '· 被控主机模式' : (appRole === 'client' ? '· 多主机控制端' : '· 首次向导');
+    const hosts = st.client_hosts || [];
+    const cnt = document.getElementById('navDevCount');
+    cnt.textContent = String(hosts.length);
+    cnt.className = 'nav-badge ' + (hosts.length > 0 ? 'live' : '');
 
-    document.getElementById('wizardView').style.display = !appRole ? 'block' : 'none';
-    document.getElementById('clientView').style.display = appRole === 'client' ? 'block' : 'none';
-    document.getElementById('hostView').style.display = appRole === 'host' ? 'block' : 'none';
+    const hb = document.getElementById('navHostBadge');
+    hb.textContent = st.host_enabled ? '在线' : '关闭';
+    hb.className = 'nav-badge ' + (st.host_enabled ? 'live' : '');
 
-    if (appRole === 'client') {
-      renderBoundHosts(st.client_hosts || []);
-    } else if (appRole === 'host') {
-      renderHostPanel(st);
-    }
+    renderDeviceGrid();
+    if (allowHost) renderHostView(st);
   } catch (e) {
     console.error(e);
   }
 }
 
-function renderBoundHosts(hosts) {
-  const container = document.getElementById('boundHostsList');
-  if (hosts.length === 0) {
-    container.innerHTML = '<div class="card muted">还没有绑定任何主机。在上方输入主密码或 6 位短码即可 10 秒添加你的 3700X 或 Mac mini M4！</div>';
-    return;
-  }
-  container.innerHTML = hosts.map(h => {
-    const s = h.snapshot || {};
-    const dotCls = s.connected ? 'ok' : (s.path_type === 'error' ? 'err' : 'warn');
-    const pathTxt = PATH_LABELS[s.path_type] || s.path_type || '-';
-    const latTxt = s.latency_ms > 0 ? `${s.latency_ms.toFixed(1)} ms` : '-';
-    const rxMB = ((s.rx_bytes || 0) / 1048576).toFixed(1);
-    const routesHtml = (s.routes || []).map(r => `
-      <button class="route-pill ${s.active_mode === r.mode ? 'active':''}" ${r.ready?'':'disabled'}
-        onclick="switchHostRoute('${h.host_id}','${r.mode}')">
-        <div style="font-weight:600;margin-bottom:3px;">${r.label}</div>
-        <div class="muted">${s.active_mode === r.mode ? '当前使用中' : (r.ready ? '点击切换' : '不可用')}</div>
-      </button>
-    `).join('');
-    return `
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-          <div class="row">
-            <span class="dot ${dotCls}"></span>
-            <strong style="font-size:18px;">${h.host_name}</strong>
-            <span class="ip-badge">${h.local_bind_ip}</span>
-            <button class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="copyText('${h.local_bind_ip}','已复制 Moonlight 地址')">复制地址给 Moonlight</button>
-          </div>
-          <button class="btn-danger" onclick="removeBoundHost('${h.host_id}')">移除</button>
-        </div>
-        <div class="row muted" style="gap:18px;margin-bottom:12px;">
-          <span>路径：<strong>${pathTxt}</strong> (${s.peer_endpoint || '-'})</span>
-          <span>延迟：<strong>${latTxt}</strong></span>
-          <span>实时速率：<strong>${(s.rx_mbps||0).toFixed(1)} Mbps</strong>（累计 ${rxMB} MB）</span>
-        </div>
-        ${h.bind_warning ? `<div class="warn-box">${h.bind_warning}</div>` : ''}
-        <div class="grid3">${routesHtml}</div>
-      </div>
-    `;
-  }).join('');
-}
-
-function renderHostPanel(st) {
-  const sunBox = document.getElementById('sunshineCheckBox');
-  if (st.sunshine_ready) {
-    sunBox.style.display = 'block';
-    sunBox.innerHTML = `<span class="dot ok"></span><strong>本地串流服务（Apollo / Sunshine）已就绪</strong> <span class="muted">· 正在监听 47989 端口，外网控制端可直接连入桌面</span>`;
-  } else {
-    sunBox.style.display = 'block';
-    sunBox.innerHTML = `<span class="dot warn"></span><strong>未检测到本地 Apollo / Sunshine（47989 端口未监听）</strong><div class="muted" style="margin-top:6px;">Windows 推荐安装开源 <a href="https://github.com/ClassicOldSong/Apollo/releases/latest" target="_blank" style="color:#93c5fd;">Apollo（内置虚拟屏自动跟随 4K/自定义分辨率）</a>；macOS 请安装 <a href="https://github.com/LizardByte/Sunshine/releases/latest" target="_blank" style="color:#93c5fd;">Sunshine</a> + <a href="https://github.com/waydabber/BetterDisplay/releases/latest" target="_blank" style="color:#93c5fd;">BetterDisplay</a>。</div>`;
-  }
-
-  const inv = st.host_invite;
-  if (inv && inv.short_code) {
-    lastHostCode = inv.short_code;
-    lastHostURI = inv.uri || '';
-    document.getElementById('hShortCode').textContent = lastHostCode.slice(0,3) + '-' + lastHostCode.slice(3);
-    const secLeft = Math.max(0, Math.floor((new Date(inv.expires_at) - Date.now()) / 1000));
-    document.getElementById('hCodeMeta').textContent = `剩余 ${Math.floor(secLeft/60)}分${secLeft%60}秒（自动轮换）`;
-    if (inv.qr_data_url) {
-      const img = document.getElementById('hQrImg');
-      img.src = inv.qr_data_url;
-      img.style.display = 'block';
-    }
-  }
-
-  const snap = st.host_snapshot || {};
-  document.getElementById('hRoutes').innerHTML = (snap.routes || []).map(r => `
-    <div class="route-pill ${r.ready?'active':''}" style="cursor:default;">
-      <div style="font-weight:600;margin-bottom:4px;">${r.label}</div>
-      <div class="muted">${r.ready ? '在线监听中' : (r.error || '未启用')}</div>
-    </div>
-  `).join('');
-
-  const devs = st.host_devices || [];
-  document.getElementById('hDevBody').innerHTML = devs.length ? devs.map(d => `
-    <tr>
-      <td>${d.name}</td>
-      <td style="font-family:monospace;">${d.key.slice(0,18)}...</td>
-      <td style="color:${d.revoked?'#f87171':'#4ade80'}">${d.revoked?'已吊销':'已授权'}</td>
-      <td>${d.revoked?'-':`<button class="btn-danger" onclick="revokeHostDev('${d.key}')">吊销</button>`}</td>
-    </tr>
-  `).join('') : '<tr><td colspan="4" class="muted">暂无已授权设备</td></tr>';
-}
-
 refresh();
-setInterval(() => {
-  if (appRole) refresh();
-}, 3000);
+setInterval(refresh, 3000);
 </script>
 </body>
 </html>

@@ -37,7 +37,7 @@ func (h *HostEngine) CurrentInvite(forceRotate bool) (pairing.ActiveInvite, erro
 		minTTL = 24 * time.Hour // guarantees immediate rotation
 	}
 	inv, _, err := h.store.EnsureActiveInvite(
-		h.cfg.HostName,
+		h.HostName(),
 		pubAddr,
 		selfAddr,
 		h.cfg.SelfHostedDERPMapURL,
@@ -75,9 +75,12 @@ func (h *HostEngine) startHubSyncLoop(ctx context.Context) {
 			invPush := inv
 			invPush.QRDataURL = ""
 
+			h.mu.RLock()
+			curName := h.cfg.HostName
+			h.mu.RUnlock()
 			body := hubSyncBody{
-				HostID:   h.cfg.HostName,
-				HostName: h.cfg.HostName,
+				HostID:   curName,
+				HostName: curName,
 				HostOS:   runtime.GOOS + "/" + runtime.GOARCH,
 				Snapshot: h.Snapshot(),
 				Devices:  h.ListDevices(),

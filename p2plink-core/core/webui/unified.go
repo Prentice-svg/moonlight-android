@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -19,12 +20,16 @@ import (
 //go:embed unified.html
 var unifiedHTML []byte
 
-// AppProfile stores whether this computer acts as "host", "client", or "" (first-run wizard).
+// AppProfile persists bidirectional capabilities on desktop (Windows/macOS)
+// while keeping Android strictly client-only.
 type AppProfile struct {
-	Role string `json:"role"`
+	Role        string `json:"role,omitempty"` // legacy field kept for smooth migration
+	HostEnabled bool   `json:"host_enabled"`
+	HostName    string `json:"host_name,omitempty"`
 }
 
-// UnifiedApp runs a single friendly wizard/dashboard for both Host and Multi-Host Client roles.
+// UnifiedApp runs MultiHostClient (control other PCs/Macs) AND optionally HostEngine
+// (allow this PC/Mac to be controlled) SIMULTANEOUSLY in one process without port conflicts.
 type UnifiedApp struct {
 	mu       sync.Mutex
 	stateDir string
@@ -38,7 +43,7 @@ type UnifiedApp struct {
 	httpSrv *http.Server
 }
 
-// NewUnifiedApp creates the unified GUI controller and auto-detects existing config if any.
+// NewUnifiedApp creates the bidirectional GUI controller and migrates any legacy profile.
 func NewUnifiedApp(stateDir, uiAddr string) *UnifiedApp {
 	if stateDir == "" {
 		stateDir = config.DefaultStateDir()
@@ -47,15 +52,18 @@ func NewUnifiedApp(stateDir, uiAddr string) *UnifiedApp {
 		uiAddr = "127.0.0.1:19877"
 	}
 	var prof AppProfile
-	if err := config.LoadJSON(filepath.Join(stateDir, "app_profile.json"), &prof); err != nil {
-		// Auto-detect existing installations so upgrading is seamless.
-		if _, err := os.Stat(filepath.Join(stateDir, "multihost_clients.json")); err == nil {
-			prof.Role = "client"
-		} else if _, err := os.Stat(filepath.Join(stateDir, "client_config.json")); err == nil {
-			prof.Role = "client"
-		} else if _, err := os.Stat(filepath.Join(stateDir, "host_config.json")); err == nil {
-			prof.Role = "host"
+	if err := config.LoadJSON(filepath.Join(stateDir, "app_profile.json"), &prof); err == nil {
+		if prof.Role == "host" && !prof.HostEnabled {
+			prof.HostEnabled = true
 		}
+	} else {
+		// Auto-detect existing host installation on upgrade.
+		if _, err := os.Stat(filepath.Join(stateDir, "host_config.json")); err == nil {
+			prof.HostEnabled = true
+		}
+	}
+	if runtime.GOOS == "android" {
+		prof.HostEnabled = false
 	}
 	return &UnifiedApp{
 		stateDir: stateDir,
@@ -64,15 +72,21 @@ func NewUnifiedApp(stateDir, uiAddr string) *UnifiedApp {
 	}
 }
 
-// Start launches the local Web UI and starts the saved role engine if already configured.
+// Start launches the local Web UI, always starts the MultiHostClient (outbound controller),
+// and also starts HostEngine concurrently if HostEnabled is true.
 func (a *UnifiedApp) Start(parentCtx context.Context) error {
 	ctx, cancel := context.WithCancel(parentCtx)
 	a.ctx = ctx
 	a.cancel = cancel
 
-	if a.profile.Role == "client" {
-		_ = a.activateClientLocked()
-	} else if a.profile.Role == "host" {
+	// Always start multi-host client so every desktop/phone can control other hosts.
+	if err := a.ensureClientStartedLocked(); err != nil {
+		cancel()
+		return err
+	}
+
+	// Concurrently start host engine if enabled on desktop (Windows/macOS).
+	if a.profile.HostEnabled && runtime.GOOS != "android" {
 		_ = a.activateSavedHostLocked()
 	}
 
@@ -83,8 +97,9 @@ func (a *UnifiedApp) Start(parentCtx context.Context) error {
 	})
 
 	mux.HandleFunc("/api/app/state", a.handleState)
-	mux.HandleFunc("/api/app/set-role", a.handleSetRole)
 	mux.HandleFunc("/api/app/setup-host", a.handleSetupHost)
+	mux.HandleFunc("/api/app/stop-host", a.handleStopHost)
+	mux.HandleFunc("/api/app/rename-host", a.handleRenameHost)
 	mux.HandleFunc("/api/app/autostart", a.handleAutostart)
 
 	// Multi-host client endpoints
@@ -93,6 +108,7 @@ func (a *UnifiedApp) Start(parentCtx context.Context) error {
 	mux.HandleFunc("/api/client/pair-code", a.handleClientPairCode)
 	mux.HandleFunc("/api/client/pair-uri", a.handleClientPairURI)
 	mux.HandleFunc("/api/client/switch", a.handleClientSwitch)
+	mux.HandleFunc("/api/client/rename", a.handleClientRename)
 	mux.HandleFunc("/api/client/remove", a.handleClientRemove)
 
 	// Host endpoints
@@ -133,29 +149,23 @@ func (a *UnifiedApp) Stop() {
 	}
 }
 
-func (a *UnifiedApp) stopEnginesLocked() {
-	if a.host != nil {
-		a.host.Stop()
-		a.host = nil
-	}
+func (a *UnifiedApp) ensureClientStartedLocked() error {
 	if a.clients != nil {
-		a.clients.Stop()
-		a.clients = nil
+		return nil
 	}
-}
-
-func (a *UnifiedApp) activateClientLocked() error {
-	a.stopEnginesLocked()
 	mc, err := engine.NewMultiHostClient(a.stateDir, config.DefaultHubURL)
 	if err != nil {
 		return err
+	}
+	// Skip 127.0.0.1 for newly bound remote hosts if this computer runs local Apollo/Sunshine
+	// or has Host mode enabled (prevents loopback port collision on 47989).
+	if a.profile.HostEnabled || checkLocalPort47989() {
+		mc.SetSkipPrimaryLoopback(true)
 	}
 	if err := mc.Start(a.ctx); err != nil {
 		return err
 	}
 	a.clients = mc
-	a.profile.Role = "client"
-	_ = config.SaveJSON(filepath.Join(a.stateDir, "app_profile.json"), a.profile)
 	return nil
 }
 
@@ -167,7 +177,10 @@ func (a *UnifiedApp) activateSavedHostLocked() error {
 }
 
 func (a *UnifiedApp) startHostWithConfigLocked(cfg config.HostConfig) error {
-	a.stopEnginesLocked()
+	if a.host != nil {
+		a.host.Stop()
+		a.host = nil
+	}
 	h, err := engine.NewHostEngine(cfg)
 	if err != nil {
 		return err
@@ -176,7 +189,11 @@ func (a *UnifiedApp) startHostWithConfigLocked(cfg config.HostConfig) error {
 		return err
 	}
 	a.host = h
-	a.profile.Role = "host"
+	a.profile.HostEnabled = true
+	a.profile.HostName = cfg.HostName
+	if a.clients != nil {
+		a.clients.SetSkipPrimaryLoopback(true)
+	}
 	_ = config.SaveJSON(filepath.Join(a.stateDir, "host_config.json"), cfg)
 	_ = config.SaveJSON(filepath.Join(a.stateDir, "app_profile.json"), a.profile)
 	return nil
@@ -184,51 +201,47 @@ func (a *UnifiedApp) startHostWithConfigLocked(cfg config.HostConfig) error {
 
 func (a *UnifiedApp) handleState(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	role := a.profile.Role
+	hostEnabled := a.profile.HostEnabled && a.host != nil
+	hostName := a.profile.HostName
 	host := a.host
 	clients := a.clients
 	a.mu.Unlock()
 
 	hostname, _ := os.Hostname()
+	if hostName == "" {
+		hostName = hostname
+	}
+	allowHost := runtime.GOOS != "android"
+
 	resp := map[string]any{
-		"role":             role,
+		"allow_host_mode":  allowHost,
+		"host_enabled":     hostEnabled,
+		"host_name":        hostName,
 		"autostart":        autostart.IsEnabled(),
 		"default_hostname": hostname,
+		"platform":         runtime.GOOS,
 	}
-	if role == "client" && clients != nil {
+	if clients != nil {
 		resp["client_hosts"] = clients.Views()
 	}
-	if role == "host" && host != nil {
+	if allowHost {
+		resp["sunshine_ready"] = checkLocalPort47989()
+	}
+	if hostEnabled && host != nil {
 		resp["host_snapshot"] = host.Snapshot()
 		resp["host_devices"] = host.ListDevices()
 		if inv, err := host.CurrentInvite(false); err == nil {
 			resp["host_invite"] = inv
 		}
-		resp["sunshine_ready"] = checkLocalPort47989()
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (a *UnifiedApp) handleSetRole(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Role string `json:"role"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+func (a *UnifiedApp) handleSetupHost(w http.ResponseWriter, r *http.Request) {
+	if runtime.GOOS == "android" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "手机端仅支持控制其他主机"})
 		return
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if body.Role == "client" {
-		if err := a.activateClientLocked(); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-			return
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-func (a *UnifiedApp) handleSetupHost(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		HostName string `json:"host_name"`
 		Password string `json:"password"`
@@ -252,15 +265,79 @@ func (a *UnifiedApp) handleSetupHost(w http.ResponseWriter, r *http.Request) {
 	if derpURL != "" {
 		cfg.SelfHostedDERPMapURL = derpURL
 	}
-	if relayHost != "" {
-		cfg.RelayServerHost = relayHost
-	}
+	cfg.RelayServerHost = relayHost
 
 	a.mu.Lock()
 	err = a.startHostWithConfigLocked(cfg)
 	a.mu.Unlock()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (a *UnifiedApp) handleStopHost(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	if a.host != nil {
+		a.host.Stop()
+		a.host = nil
+	}
+	a.profile.HostEnabled = false
+	_ = config.SaveJSON(filepath.Join(a.stateDir, "app_profile.json"), a.profile)
+	a.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (a *UnifiedApp) handleRenameHost(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		HostName string `json:"host_name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	name := body.HostName
+	if len([]rune(name)) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "设备名称不能为空"})
+		return
+	}
+	if len([]rune(name)) > 40 {
+		name = string([]rune(name)[:40])
+	}
+
+	a.mu.Lock()
+	a.profile.HostName = name
+	_ = config.SaveJSON(filepath.Join(a.stateDir, "app_profile.json"), a.profile)
+	cfg := config.DefaultHostConfig(a.stateDir)
+	_ = config.LoadJSON(filepath.Join(a.stateDir, "host_config.json"), &cfg)
+	cfg.HostName = name
+	_ = config.SaveJSON(filepath.Join(a.stateDir, "host_config.json"), cfg)
+	if a.host != nil {
+		a.host.SetHostName(name)
+	}
+	a.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "host_name": name})
+}
+
+func (a *UnifiedApp) handleClientRename(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	mc := a.clients
+	a.mu.Unlock()
+	if mc == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "client not active"})
+		return
+	}
+	var body struct {
+		HostID string `json:"host_id"`
+		Alias  string `json:"alias"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if err := mc.RenameHost(body.HostID, body.Alias); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -290,6 +367,10 @@ func (a *UnifiedApp) handleAutostart(w http.ResponseWriter, r *http.Request) {
 func (a *UnifiedApp) handleClientDiscover(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	mc := a.clients
+	selfHostName := ""
+	if a.profile.HostEnabled {
+		selfHostName = a.profile.HostName
+	}
 	a.mu.Unlock()
 	if mc == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "client not active"})
@@ -304,7 +385,10 @@ func (a *UnifiedApp) handleClientDiscover(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"hosts": hosts})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"hosts":          hosts,
+		"self_host_name": selfHostName,
+	})
 }
 
 func (a *UnifiedApp) handleClientPairPassword(w http.ResponseWriter, r *http.Request) {
@@ -408,7 +492,7 @@ func (a *UnifiedApp) handleHostInvite(w http.ResponseWriter, r *http.Request) {
 	h := a.host
 	a.mu.Unlock()
 	if h == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "host not active"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "本机被控模式未开启"})
 		return
 	}
 	inv, err := h.CurrentInvite(r.Method == http.MethodPost)
@@ -424,7 +508,7 @@ func (a *UnifiedApp) handleHostRevoke(w http.ResponseWriter, r *http.Request) {
 	h := a.host
 	a.mu.Unlock()
 	if h == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "host not active"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "本机被控模式未开启"})
 		return
 	}
 	var body struct {

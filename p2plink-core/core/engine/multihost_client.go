@@ -32,6 +32,8 @@ type HubHostBrief struct {
 type PairedHostRecord struct {
 	HostID               string           `json:"host_id"`
 	HostName             string           `json:"host_name"`
+	Alias                string           `json:"alias,omitempty"`
+	HostOS               string           `json:"host_os,omitempty"`
 	LocalBindIP          string           `json:"local_bind_ip"`
 	ActiveMode           config.RouteMode `json:"active_mode"`
 	TailcatPublicAddr    string           `json:"tailcat_public_addr,omitempty"`
@@ -51,23 +53,59 @@ type MultiHostState struct {
 type HostClientView struct {
 	HostID      string             `json:"host_id"`
 	HostName    string             `json:"host_name"`
+	Alias       string             `json:"alias,omitempty"`
+	DisplayName string             `json:"display_name"`
+	HostOS      string             `json:"host_os,omitempty"`
 	LocalBindIP string             `json:"local_bind_ip"`
 	BindWarning string             `json:"bind_warning,omitempty"`
 	Snapshot    telemetry.Snapshot `json:"snapshot"`
 }
 
 // MultiHostClient manages multiple parallel ClientEngine instances simultaneously,
-// assigning each host its own local loopback IP (127.0.0.1 = Host 1, 127.0.0.2 = Host 2, ...)
+// assigning each host its own local loopback IP (127.0.0.1, 127.0.0.2, ...)
 // so Moonlight shows 3700X and Mac mini M4 side-by-side without certificate collisions.
+// When skipPrimaryLoopback is true (e.g. bidirectional host+client machine running local
+// Apollo/Sunshine on 47989), newly bound remote hosts start at 127.0.0.2 to avoid collisions.
 type MultiHostClient struct {
-	mu       sync.RWMutex
-	stateDir string
-	path     string
-	state    MultiHostState
-	engines  map[string]*ClientEngine
-	warnings map[string]string
-	ctx      context.Context
-	cancel   context.CancelFunc
+	mu                  sync.RWMutex
+	stateDir            string
+	path                string
+	skipPrimaryLoopback bool
+	state               MultiHostState
+	engines             map[string]*ClientEngine
+	warnings            map[string]string
+	ctx                 context.Context
+	cancel              context.CancelFunc
+}
+
+// SetSkipPrimaryLoopback tells the allocator to start remote hosts at 127.0.0.2
+// and immediately migrates any existing remote host occupying 127.0.0.1 to 127.0.0.2+
+// so local Apollo/Sunshine on 127.0.0.1 is never hijacked by an outgoing client tunnel.
+func (m *MultiHostClient) SetSkipPrimaryLoopback(skip bool) {
+	m.mu.Lock()
+	m.skipPrimaryLoopback = skip
+	var toRestart []PairedHostRecord
+	if skip {
+		for i := range m.state.Hosts {
+			if m.state.Hosts[i].LocalBindIP == "127.0.0.1" {
+				// Pick lowest free 127.0.0.X starting at 2
+				m.state.Hosts[i].LocalBindIP = ""
+				m.state.Hosts[i].LocalBindIP = m.allocateLoopbackIPLocked(m.state.Hosts[i].HostID)
+				toRestart = append(toRestart, m.state.Hosts[i])
+			}
+		}
+		if len(toRestart) > 0 {
+			_ = config.SaveJSON(m.path, m.state)
+		}
+	}
+	started := m.ctx != nil
+	m.mu.Unlock()
+
+	if started {
+		for _, rec := range toRestart {
+			m.startOneHost(rec)
+		}
+	}
 }
 
 // NewMultiHostClient loads multihost_clients.json (auto-migrating legacy client_config.json if present).
@@ -134,6 +172,18 @@ func (m *MultiHostClient) Start(parentCtx context.Context) error {
 	m.cancel = cancel
 
 	m.mu.Lock()
+	// Repair any empty LocalBindIP from prior migration before starting.
+	repaired := false
+	for i := range m.state.Hosts {
+		if m.state.Hosts[i].LocalBindIP == "" || (m.skipPrimaryLoopback && m.state.Hosts[i].LocalBindIP == "127.0.0.1") {
+			m.state.Hosts[i].LocalBindIP = ""
+			m.state.Hosts[i].LocalBindIP = m.allocateLoopbackIPLocked(m.state.Hosts[i].HostID)
+			repaired = true
+		}
+	}
+	if repaired {
+		_ = config.SaveJSON(m.path, m.state)
+	}
 	hosts := append([]PairedHostRecord(nil), m.state.Hosts...)
 	m.mu.Unlock()
 
@@ -185,22 +235,29 @@ func (m *MultiHostClient) startOneHost(rec PairedHostRecord) {
 	m.mu.Unlock()
 }
 
-// allocateLoopbackIP assigns the lowest unused 127.0.0.X starting from 127.0.0.1.
+// allocateLoopbackIP assigns the lowest unused 127.0.0.X (starting at 127.0.0.2 when
+// local Apollo/Sunshine occupies 127.0.0.1, or 127.0.0.1 on pure client devices).
 func (m *MultiHostClient) allocateLoopbackIPLocked(hostID string) string {
 	used := make(map[string]bool)
 	for _, h := range m.state.Hosts {
-		if h.HostID == hostID {
+		if h.HostID == hostID && h.LocalBindIP != "" {
 			return h.LocalBindIP
 		}
-		used[h.LocalBindIP] = true
+		if h.LocalBindIP != "" {
+			used[h.LocalBindIP] = true
+		}
 	}
-	for i := 1; i <= 250; i++ {
+	startOctet := 1
+	if m.skipPrimaryLoopback {
+		startOctet = 2
+	}
+	for i := startOctet; i <= 250; i++ {
 		ip := fmt.Sprintf("127.0.0.%d", i)
 		if !used[ip] {
 			return ip
 		}
 	}
-	return "127.0.0.1"
+	return "127.0.0.2"
 }
 
 // ListHubHosts queries the private hub for all online/offline hosts using the master password.
@@ -261,6 +318,7 @@ func (m *MultiHostClient) pairViaHubEndpoint(ctx context.Context, apiPath string
 		URI      string `json:"uri"`
 		HostID   string `json:"host_id"`
 		HostName string `json:"host_name"`
+		HostOS   string `json:"host_os"`
 		Error    string `json:"error"`
 	}
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 16384)).Decode(&out)
@@ -270,7 +328,19 @@ func (m *MultiHostClient) pairViaHubEndpoint(ctx context.Context, apiPath string
 		}
 		return PairedHostRecord{}, fmt.Errorf("门户返回 HTTP %d", resp.StatusCode)
 	}
-	return m.PairByInviteURI(ctx, out.URI)
+	rec, err := m.PairByInviteURI(ctx, out.URI)
+	if err == nil && out.HostOS != "" {
+		m.mu.Lock()
+		for i := range m.state.Hosts {
+			if m.state.Hosts[i].HostID == rec.HostID {
+				m.state.Hosts[i].HostOS = out.HostOS
+				rec.HostOS = out.HostOS
+			}
+		}
+		_ = config.SaveJSON(m.path, m.state)
+		m.mu.Unlock()
+	}
+	return rec, err
 }
 
 // PairByInviteURI performs the WireGuard pairing handshake with the target host,
@@ -310,6 +380,8 @@ func (m *MultiHostClient) PairByInviteURI(ctx context.Context, uri string) (Pair
 	replaced := false
 	for i := range m.state.Hosts {
 		if m.state.Hosts[i].HostID == hostID {
+			rec.Alias = m.state.Hosts[i].Alias
+			rec.HostOS = m.state.Hosts[i].HostOS
 			m.state.Hosts[i] = rec
 			replaced = true
 			break
@@ -343,6 +415,23 @@ func (m *MultiHostClient) SwitchRoute(hostID string, mode config.RouteMode) erro
 	return eng.SwitchRoute(mode)
 }
 
+// RenameHost sets a friendly user-defined alias for a bound remote host (e.g. "客厅游戏机").
+func (m *MultiHostClient) RenameHost(hostID, alias string) error {
+	alias = strings.TrimSpace(alias)
+	if len([]rune(alias)) > 40 {
+		alias = string([]rune(alias)[:40])
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.state.Hosts {
+		if m.state.Hosts[i].HostID == hostID {
+			m.state.Hosts[i].Alias = alias
+			return config.SaveJSON(m.path, m.state)
+		}
+	}
+	return fmt.Errorf("未找到主机 %s", hostID)
+}
+
 // RemoveHost stops and deletes a paired host entry.
 func (m *MultiHostClient) RemoveHost(hostID string) {
 	m.mu.Lock()
@@ -368,9 +457,16 @@ func (m *MultiHostClient) Views() []HostClientView {
 	defer m.mu.RUnlock()
 	out := make([]HostClientView, 0, len(m.state.Hosts))
 	for _, rec := range m.state.Hosts {
+		display := rec.Alias
+		if display == "" {
+			display = rec.HostName
+		}
 		v := HostClientView{
 			HostID:      rec.HostID,
 			HostName:    rec.HostName,
+			Alias:       rec.Alias,
+			DisplayName: display,
+			HostOS:      rec.HostOS,
 			LocalBindIP: rec.LocalBindIP,
 			BindWarning: m.warnings[rec.HostID],
 		}
