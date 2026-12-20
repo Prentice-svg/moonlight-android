@@ -20,35 +20,6 @@
         android:textStyle="bold" />
 
     <ImageButton
-        android:id="@+id/p2pScanButton"
-        android:layout_width="@dimen/home_header_action_size"
-        android:layout_height="@dimen/home_header_action_size"
-        android:layout_marginEnd="@dimen/home_header_action_gap"
-        android:background="@drawable/bg_home_circle_button"
-        android:contentDescription="扫码添加 P2P 设备"
-        android:focusable="true"
-        android:nextFocusDown="@id/hostCarousel"
-        android:nextFocusRight="@id/p2pLinkButton"
-        android:padding="10dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_home_qr_scan" />
-
-    <ImageButton
-        android:id="@+id/p2pLinkButton"
-        android:layout_width="@dimen/home_header_action_size"
-        android:layout_height="@dimen/home_header_action_size"
-        android:layout_marginEnd="@dimen/home_header_action_gap"
-        android:background="@drawable/bg_home_circle_button"
-        android:contentDescription="P2P 多主机与线路"
-        android:focusable="true"
-        android:nextFocusDown="@id/hostCarousel"
-        android:nextFocusLeft="@id/p2pScanButton"
-        android:nextFocusRight="@id/settingsButton"
-        android:padding="10dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_home_p2p_link" />
-
-    <ImageButton
         android:id="@+id/settingsButton"
         android:layout_width="@dimen/home_header_action_size"
         android:layout_height="@dimen/home_header_action_size"

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_update_dialog_panel"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="添加远程电脑"
+        android:textColor="@color/home_primary_text"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="扫码或输入 6 位码即可自动分配独立地址并直连主机"
+        android:textColor="@color/home_secondary_text"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/btnAddByQrScan"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_p2p_primary_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:src="@drawable/ic_home_qr_scan" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="扫一扫添加新设备（推荐）"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/btnAddByP2pPanel"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_app_dialog_action"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="6 位配对码 / 私有门户一键添加"
+        android:textColor="@color/home_primary_text"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnAddByManualIp"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_app_dialog_action"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="手动输入局域网 IP（高级）"
+        android:textColor="@color/home_secondary_text"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/btnAddCancel"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginTop="10dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="@string/dialog_action_cancel"
+        android:textColor="@color/home_secondary_text"
+        android:textSize="13sp" />
+</LinearLayout>

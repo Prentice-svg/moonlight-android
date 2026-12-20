@@ -1,6 +1,8 @@
 package pairing
 
 import (
+	"bytes"
+	"compress/flate"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -8,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -24,9 +27,11 @@ import (
 
 const (
 	// BindingPort is reserved exclusively inside the Tailcat tunnel for device pairing.
-	BindingPort    uint16 = 1
-	InviteLifetime        = 5 * time.Minute
-	InvitePrefix          = "p2plink://invite/"
+	BindingPort            uint16 = 1
+	InviteLifetime                = 5 * time.Minute
+	InvitePrefix                  = "p2plink://invite/"
+	CompressedInvitePrefix        = "p2plink://z/"
+	ShortCodeQRPrefix             = "p2plink://c/"
 )
 
 // Device represents an authorized remote client identified by its Tailcat/WireGuard public key.
@@ -89,16 +94,72 @@ func (p InvitePayload) Encode() (string, error) {
 	return InvitePrefix + base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// DecodeInvite parses an invite URI string back into an InvitePayload.
+// EncodeCompressed serializes and deflate-compresses the invite for sparser offline QR codes.
+func (p InvitePayload) EncodeCompressed() (string, error) {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	fw, err := flate.NewWriter(&buf, flate.BestCompression)
+	if err != nil {
+		return "", err
+	}
+	if _, err := fw.Write(raw); err != nil {
+		_ = fw.Close()
+		return "", err
+	}
+	if err := fw.Close(); err != nil {
+		return "", err
+	}
+	return CompressedInvitePrefix + base64.RawURLEncoding.EncodeToString(buf.Bytes()), nil
+}
+
+// ExtractShortCode extracts a 6-digit pairing code from either "p2plink://c/857289", "857289", or "857-289".
+// Returns empty string if input is not a short-code format.
+func ExtractShortCode(input string) string {
+	s := strings.TrimSpace(input)
+	if strings.HasPrefix(s, ShortCodeQRPrefix) {
+		s = strings.TrimPrefix(s, ShortCodeQRPrefix)
+	}
+	norm := NormalizeShortCode(s)
+	if len(norm) != 6 {
+		return ""
+	}
+	for i := 0; i < 6; i++ {
+		if norm[i] < '0' || norm[i] > '9' {
+			return ""
+		}
+	}
+	return norm
+}
+
+// DecodeInvite parses an invite URI string (both p2plink://invite/... and compressed p2plink://z/...) back into an InvitePayload.
 func DecodeInvite(uri string) (InvitePayload, error) {
 	trimmed := strings.TrimSpace(uri)
-	if !strings.HasPrefix(trimmed, InvitePrefix) {
-		return InvitePayload{}, errors.New("invalid invite prefix (expected p2plink://invite/...)")
-	}
-	encoded := strings.TrimPrefix(trimmed, InvitePrefix)
-	raw, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil {
-		return InvitePayload{}, fmt.Errorf("decode invite base64: %w", err)
+	var raw []byte
+	var err error
+	switch {
+	case strings.HasPrefix(trimmed, CompressedInvitePrefix):
+		encoded := strings.TrimPrefix(trimmed, CompressedInvitePrefix)
+		compressed, decErr := base64.RawURLEncoding.DecodeString(encoded)
+		if decErr != nil {
+			return InvitePayload{}, fmt.Errorf("decode compressed invite base64: %w", decErr)
+		}
+		fr := flate.NewReader(bytes.NewReader(compressed))
+		raw, err = io.ReadAll(io.LimitReader(fr, 16384))
+		_ = fr.Close()
+		if err != nil {
+			return InvitePayload{}, fmt.Errorf("decompress invite: %w", err)
+		}
+	case strings.HasPrefix(trimmed, InvitePrefix):
+		encoded := strings.TrimPrefix(trimmed, InvitePrefix)
+		raw, err = base64.RawURLEncoding.DecodeString(encoded)
+		if err != nil {
+			return InvitePayload{}, fmt.Errorf("decode invite base64: %w", err)
+		}
+	default:
+		return InvitePayload{}, errors.New("invalid invite prefix (expected p2plink://invite/... or p2plink://z/...)")
 	}
 	var payload InvitePayload
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -113,9 +174,10 @@ func DecodeInvite(uri string) (InvitePayload, error) {
 	return payload, nil
 }
 
-// QRCodeDataURL renders an invite URI into a base64 PNG data URL for web/desktop UIs.
+// QRCodeDataURL renders an invite/short-code URI into a crisp 512x512 low-density PNG data URL
+// optimized for instant camera scanning off desktop monitors.
 func QRCodeDataURL(uri string) (string, error) {
-	png, err := qrcode.Encode(uri, qrcode.Medium, 256)
+	png, err := qrcode.Encode(uri, qrcode.Low, 512)
 	if err != nil {
 		return "", err
 	}

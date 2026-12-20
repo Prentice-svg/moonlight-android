@@ -249,9 +249,11 @@
     transition: width 1s linear;
   }
   .qr-frame {
-    width: 160px; height: 160px; border-radius: 14px; background: #fff;
-    padding: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+    width: 224px; height: 224px; border-radius: 16px; background: #fff;
+    padding: 14px; box-shadow: 0 10px 26px rgba(0,0,0,0.34);
+    cursor: zoom-in; image-rendering: pixelated; transition: transform 0.15s;
   }
+  .qr-frame:hover { transform: scale(1.03); }
 
   /* Empty State */
   .empty-state {
@@ -586,8 +588,8 @@
           </div>
 
           <div class="panel-card" style="margin-bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-            <img id="selfQrImg" class="qr-frame" style="display:none;" alt="QR" />
-            <div style="font-size:13px;color:var(--text-2);margin-top:12px;">手机或新电脑扫码 / 输短码即可绑定本机</div>
+            <img id="selfQrImg" class="qr-frame" style="display:none;" alt="QR" onclick="openQrZoom()" title="点击放大二维码" />
+            <div style="font-size:13px;color:var(--text-2);margin-top:12px;">手机「P2P·月光」扫一扫即可秒连 · 点击二维码可放大</div>
             <div id="selfRoutesPills" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px;"></div>
           </div>
         </div>
@@ -646,6 +648,18 @@
       </div>
       <div style="font-size:12px;color:var(--text-3);margin-top:8px;">绑定成功后会自动为该设备分配全新本地地址（127.0.0.X）并同步到 Moonlight。</div>
     </div>
+  </div>
+</div>
+
+<!-- Modal: Zoom QR -->
+<div id="qrZoomModal" class="modal-backdrop" onclick="this.classList.remove('open')">
+  <div class="modal" style="max-width:400px;text-align:center;" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h3 class="modal-title">扫码快速添加本机</h3>
+      <button class="btn-icon" onclick="document.getElementById('qrZoomModal').classList.remove('open')">✕</button>
+    </div>
+    <img id="qrZoomImg" style="width:310px;height:310px;max-width:100%;background:#fff;padding:16px;border-radius:18px;image-rendering:pixelated;" alt="QR Zoom" />
+    <div style="font-size:13px;color:var(--text-2);margin-top:12px;">请用手机「P2P·月光」对准屏幕扫描，自动分配独立地址</div>
   </div>
 </div>
 
@@ -714,13 +728,24 @@ function osIconSVG(osStr, name) {
   return { cls: 'win', svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.55 10.35 4.5v7.1H3V5.55zm8.25-1.18L21 3v8.6h-9.75V4.37zM3 12.4h7.35v7.1L3 18.45V12.4zm8.25 0H21V21l-9.75-1.37V12.4z"/></svg>' };
 }
 
-const isAndroidEmbed = new URLSearchParams(location.search).get('embed') === 'android' || !!window.P2PLinkAndroid;
+const urlParams = new URLSearchParams(location.search);
+const isAndroidEmbed = urlParams.get('embed') === 'android' || !!window.P2PLinkAndroid;
 if (isAndroidEmbed) {
   document.body.classList.add('moonlight-theme');
 }
 if (window.P2PLinkAndroid && window.P2PLinkAndroid.scanQR) {
   const nBtn = document.getElementById('nativeScanBtn');
   if (nBtn) nBtn.style.display = 'inline-flex';
+}
+if (urlParams.get('add') === '1') {
+  setTimeout(() => openAddModal('code'), 120);
+}
+
+function openQrZoom() {
+  const src = document.getElementById('selfQrImg').src;
+  if (!src) return;
+  document.getElementById('qrZoomImg').src = src;
+  document.getElementById('qrZoomModal').classList.add('open');
 }
 
 function triggerQRScan() {

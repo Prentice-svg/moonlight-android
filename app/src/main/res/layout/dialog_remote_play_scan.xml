@@ -7,19 +7,40 @@
     android:padding="18dp">
 
     <TextView
+        android:id="@+id/remotePlayScanTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:id="@+id/remotePlayScanTitle"
         android:text="@string/remote_play_scan"
         android:textColor="@color/home_primary_text"
         android:textSize="18sp"
         android:textStyle="bold" />
 
-    <TextureView
-        android:id="@+id/remotePlayScanPreview"
+    <TextView
+        android:id="@+id/remotePlayScanHint"
         android:layout_width="match_parent"
-        android:layout_height="240dp"
-        android:layout_marginTop="12dp" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="将电脑上的二维码置于框内，点击画面可重新对焦"
+        android:textColor="@color/home_secondary_text"
+        android:textSize="12sp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp">
+
+        <TextureView
+            android:id="@+id/remotePlayScanPreview"
+            android:layout_width="match_parent"
+            android:layout_height="280dp" />
+
+        <View
+            android:layout_width="196dp"
+            android:layout_height="196dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_qr_scan_frame"
+            android:clickable="false" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/remotePlayScanCancel"

@@ -286,18 +286,14 @@ public class PcView extends Activity {
         if(!TextUtils.isEmpty(pref.screenLabel)){
             tx_label.setText(pref.screenLabel);
         }
-        View p2pScanButton = findViewById(R.id.p2pScanButton);
-        if (p2pScanButton != null) {
-            p2pScanButton.setOnClickListener(v -> launchP2PQRScanner());
-        }
-        View p2pLinkButton = findViewById(R.id.p2pLinkButton);
-        if (p2pLinkButton != null) {
-            p2pLinkButton.setOnClickListener(v ->
-                    startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
-        }
         View homeP2pCard = findViewById(R.id.homeP2pCard);
         if (homeP2pCard != null) {
             homeP2pCard.setOnClickListener(v ->
+                    startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
+        }
+        View homeP2pManagePill = findViewById(R.id.homeP2pManagePill);
+        if (homeP2pManagePill != null) {
+            homeP2pManagePill.setOnClickListener(v ->
                     startActivity(new Intent(PcView.this, P2PLinkActivity.class)));
         }
         View homeP2pScanPill = findViewById(R.id.homeP2pScanPill);
@@ -1117,7 +1113,32 @@ public class PcView extends Activity {
     }
 
     private void launchAddHost() {
-        startActivity(new Intent(PcView.this, AddComputerManually.class));
+        View content = getLayoutInflater().inflate(R.layout.dialog_p2p_add_host, null, false);
+        AlertDialog dialog = AppDialog.createCustomDialog(this, content, true);
+        if (dialog == null) {
+            startActivity(new Intent(PcView.this, P2PLinkActivity.class).putExtra("open_add", true));
+            return;
+        }
+        View btnScan = content.findViewById(R.id.btnAddByQrScan);
+        View btnPanel = content.findViewById(R.id.btnAddByP2pPanel);
+        View btnManual = content.findViewById(R.id.btnAddByManualIp);
+        View btnCancel = content.findViewById(R.id.btnAddCancel);
+
+        btnScan.setOnClickListener(v -> {
+            dialog.dismiss();
+            launchP2PQRScanner();
+        });
+        btnPanel.setOnClickListener(v -> {
+            dialog.dismiss();
+            startActivity(new Intent(PcView.this, P2PLinkActivity.class).putExtra("open_add", true));
+        });
+        btnManual.setOnClickListener(v -> {
+            dialog.dismiss();
+            startActivity(new Intent(PcView.this, AddComputerManually.class));
+        });
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        AppDialog.showCustomDialog(this, dialog, 0.88f, 420, btnScan, btnCancel, btnScan, btnPanel, btnManual, btnCancel);
     }
 
     private void refreshHosts() {

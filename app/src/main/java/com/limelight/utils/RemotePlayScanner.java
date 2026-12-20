@@ -31,6 +31,9 @@ import com.limelight.ui.AppDialog;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 /** In-app QR scanner for Remote Play invitations and StarCore LAN pairing. */
 @SuppressWarnings("deprecation")
@@ -80,6 +83,7 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
         preview = content.findViewById(R.id.remotePlayScanPreview);
         updatePreviewViewportHeight();
         preview.setSurfaceTextureListener(this);
+        preview.setOnClickListener(v -> triggerTapAutoFocus());
         cancel = content.findViewById(R.id.remotePlayScanCancel);
         cancel.setOnClickListener(v -> dismiss());
         return AppDialog.createCustomDialog(getActivity(), content, true);
@@ -228,9 +232,21 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
                     ? (720 - info.orientation - degrees) % 360 : (info.orientation - degrees + 360) % 360;
             camera.setDisplayOrientation(orientation);
             Camera.Parameters parameters = camera.getParameters();
-            if (parameters.getSupportedFocusModes().contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
-                parameters.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+            Camera.Size bestSize = chooseBestPreviewSize(parameters.getSupportedPreviewSizes());
+            if (bestSize != null) {
+                parameters.setPreviewSize(bestSize.width, bestSize.height);
+            }
+            List<String> focusModes = parameters.getSupportedFocusModes();
+            if (focusModes != null) {
+                if (focusModes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) {
+                    parameters.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+                } else if (focusModes.contains(Camera.Parameters.FOCUS_MODE_AUTO)) {
+                    parameters.setFocusMode(Camera.Parameters.FOCUS_MODE_AUTO);
+                }
+            }
+            try {
                 camera.setParameters(parameters);
+            } catch (RuntimeException ignored) {
             }
             Camera.Size size = camera.getParameters().getPreviewSize();
             previewSize = size;
@@ -239,8 +255,10 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
             camera.setPreviewTexture(preview.getSurfaceTexture());
             camera.startPreview();
             MultiFormatReader reader = new MultiFormatReader();
-            reader.setHints(Collections.singletonMap(DecodeHintType.POSSIBLE_FORMATS,
-                    Collections.singletonList(BarcodeFormat.QR_CODE)));
+            Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
+            hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
+            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+            reader.setHints(hints);
             readFrame(camera, reader, size);
         } catch (IOException | RuntimeException failure) {
             unavailable();
@@ -265,7 +283,14 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
                             size.width, size.height, crop.left, crop.top, crop.width(), crop.height(), false);
                     value = reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(luminance))).getText();
                 } catch (ReaderException ignored) {
-                    // Continue scanning until a Remote Play invitation is found.
+                    reader.reset();
+                    try {
+                        // Full-frame fallback catches slightly off-center monitor QR codes
+                        PlanarYUVLuminanceSource full = new PlanarYUVLuminanceSource(data,
+                                size.width, size.height, 0, 0, size.width, size.height, false);
+                        value = reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(full))).getText();
+                    } catch (ReaderException ignoredFull) {
+                    }
                 } finally {
                     reader.reset();
                 }
@@ -278,7 +303,10 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
                     if (decoded != null && result != null) {
                         String trimmed = decoded.trim();
                         if (p2pLink) {
-                            matched = trimmed.startsWith("p2plink://invite/") || trimmed.matches("\\d{6}");
+                            matched = trimmed.startsWith("p2plink://c/")
+                                    || trimmed.startsWith("p2plink://z/")
+                                    || trimmed.startsWith("p2plink://invite/")
+                                    || trimmed.matches("\\d{6}");
                         } else {
                             matched = trimmed.startsWith(pairing ? QrPairing.PREFIX : "mpr1:");
                         }
@@ -301,6 +329,34 @@ public final class RemotePlayScanner extends DialogFragment implements TextureVi
             Toast.makeText(getActivity(), pairing ? R.string.qr_pair_camera_unavailable : R.string.remote_play_scan_unavailable, Toast.LENGTH_LONG).show();
         }
         dismissAllowingStateLoss();
+    }
+
+    private Camera.Size chooseBestPreviewSize(List<Camera.Size> sizes) {
+        if (sizes == null || sizes.isEmpty()) {
+            return null;
+        }
+        Camera.Size best = null;
+        int bestPixels = 0;
+        for (Camera.Size s : sizes) {
+            int pixels = s.width * s.height;
+            // Prefer sharp HD preview up to 1920x1080 for crisp QR decoding without frame lag
+            if (s.width <= 1920 && s.height <= 1080 && pixels > bestPixels) {
+                best = s;
+                bestPixels = pixels;
+            }
+        }
+        return best != null ? best : sizes.get(0);
+    }
+
+    private void triggerTapAutoFocus() {
+        Camera active = camera;
+        if (active == null) {
+            return;
+        }
+        try {
+            active.autoFocus((success, cam) -> {});
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void closeCamera() {

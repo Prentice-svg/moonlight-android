@@ -47,7 +47,17 @@ func (h *HostEngine) CurrentInvite(forceRotate bool) (pairing.ActiveInvite, erro
 	if err != nil {
 		return pairing.ActiveInvite{}, err
 	}
-	inv.QRDataURL, _ = pairing.QRCodeDataURL(inv.URI)
+	// Use ultra-sparse 18-char QR ("p2plink://c/857289") when Hub sync is active so phones scan in 0.1s;
+	// for standalone offline hosts without Hub, use deflate-compressed "p2plink://z/..." QR.
+	qrContent := inv.URI
+	if h.cfg.HubURL != "" && h.cfg.HubHostSecret != "" && inv.ShortCode != "" {
+		qrContent = pairing.ShortCodeQRPrefix + inv.ShortCode
+	} else if payload, decErr := pairing.DecodeInvite(inv.URI); decErr == nil {
+		if comp, compErr := payload.EncodeCompressed(); compErr == nil && len(comp) < len(inv.URI) {
+			qrContent = comp
+		}
+	}
+	inv.QRDataURL, _ = pairing.QRCodeDataURL(qrContent)
 	return inv, nil
 }
 

@@ -155,9 +155,14 @@ public class P2PLinkActivity extends Activity {
         setContentView(root);
 
         // Give Go engine a tiny head start on very first cold launch
+        final boolean openAdd = getIntent() != null && getIntent().getBooleanExtra("open_add", false);
         webView.postDelayed(() -> {
             if (!isFinishing() && webView != null) {
-                webView.loadUrl(P2PLinkManager.getInstance().getUiUrl());
+                String url = P2PLinkManager.getInstance().getUiUrl();
+                if (openAdd) {
+                    url += "&add=1";
+                }
+                webView.loadUrl(url);
             }
         }, 300);
     }

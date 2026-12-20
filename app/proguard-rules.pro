@@ -27,6 +27,7 @@
 -keep class mobile.** { *; }
 -keep class go.** { *; }
 -keep class com.limelight.p2plink.** { *; }
+-keep class com.limelight.utils.UpdateChecker$* { *; }
 -keepattributes *Annotation*,JavascriptInterface
 -keepclassmembers class com.limelight.p2plink.** {
     @android.webkit.JavascriptInterface <methods>;

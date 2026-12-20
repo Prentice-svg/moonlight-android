@@ -350,8 +350,8 @@ func (m *MultiHostClient) pairViaHubEndpoint(ctx context.Context, apiPath string
 // delegates to PairByShortCode so QR/manual inputs work uniformly.
 func (m *MultiHostClient) PairByInviteURI(ctx context.Context, uri string) (PairedHostRecord, error) {
 	trimmed := strings.TrimSpace(uri)
-	if len(trimmed) == 6 && isAllDigits(trimmed) {
-		return m.PairByShortCode(ctx, trimmed)
+	if shortCode := pairing.ExtractShortCode(trimmed); shortCode != "" {
+		return m.PairByShortCode(ctx, shortCode)
 	}
 	decodedPayload, _ := pairing.DecodeInvite(trimmed)
 
